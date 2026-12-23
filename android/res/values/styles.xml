@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="jaune">#FFCF1A</color>
+  <style name="Quiz" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/jaune</item>
+    <item name="android:statusBarColor">@color/jaune</item>
+    <item name="android:windowLightStatusBar">true</item>
+  </style>
+</resources>
