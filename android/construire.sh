@@ -3,7 +3,7 @@
 # Usage : CLE=chemin.keystore MDP=motdepasse ./construire.sh
 set -e
 cd "$(dirname "$0")"; J=/usr/lib/android-sdk/platforms/android-23/android.jar; O=$(mktemp -d)
-aapt package -f -m -J "$O" -M AndroidManifest.xml -S res -I "$J" -F "$O/base.apk"
+aapt package -f -m -J "$O" -M AndroidManifest.xml -S res -A assets -I "$J" -F "$O/base.apk"
 mkdir "$O/cls"; javac -nowarn -source 8 -target 8 -bootclasspath "$J" -encoding UTF-8 -d "$O/cls" src/fr/nagarack/quiz/*.java
 dalvik-exchange --dex --min-sdk-version=24 --output="$O/classes.dex" "$O/cls"
 (cd "$O" && aapt add base.apk classes.dex >/dev/null)

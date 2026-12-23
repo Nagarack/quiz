@@ -1,10 +1,17 @@
 package fr.nagarack.quiz;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -12,7 +19,12 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ArrayAdapter;
 import android.widget.Toast;
+import java.io.InputStream;
+import java.net.SocketTimeoutException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Affiche le quiz en ligne et ouvre les autres liens (Spotify) dans leur appli. */
 public class MainActivity extends Activity {
@@ -20,6 +32,10 @@ public class MainActivity extends Activity {
     static final int FICHIER = 1;
     WebView web;
     ValueCallback<Uri[]> choix;
+    String urlTele;
+    EcranTele ecran;
+    Recherche recherche;
+    DisplayManager ecrans;
 
     @Override protected void onCreate(Bundle etat) {
         super.onCreate(etat);
@@ -32,7 +48,14 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " QuizApp/1");
+        s.setUserAgentString(s.getUserAgentString() + " QuizApp/2");
+        web.addJavascriptInterface(new Pont(), "AppTele");
+        ecrans = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
+            public void onDisplayAdded(int id) { deuxiemeEcran(); }
+            public void onDisplayChanged(int id) {}
+            public void onDisplayRemoved(int id) { if (ecran != null && ecran.getDisplay().getDisplayId() == id) { ecran.dismiss(); ecran = null; } }
+        }, null);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String adresse) {
                 Uri u = Uri.parse(adresse);
@@ -63,6 +86,77 @@ public class MainActivity extends Activity {
         if (etat == null || web.restoreState(etat) == null) web.loadUrl(SITE);
     }
 
+    /** Appelé par la page du quiz : « Envoyer sur la télé ». */
+    final class Pont {
+        @JavascriptInterface public void envoyer(final String code) {
+            if (code == null || !code.matches("[A-Z0-9]{6}")) return;
+            runOnUiThread(new Runnable() { public void run() { urlTele = SITE + "#tv" + code; if (!deuxiemeEcran()) choisirTele(); } });
+        }
+    }
+
+    void dire(String t) { if (!isFinishing()) Toast.makeText(this, t, Toast.LENGTH_LONG).show(); }
+
+    /** Affiche le quiz sur un écran déjà relié au téléphone. */
+    boolean deuxiemeEcran() {
+        if (urlTele == null || isFinishing()) return false;
+        if (ecran != null && ecran.isShowing()) { ecran.changer(urlTele); return true; }
+        Display[] d = ecrans.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+        if (d.length == 0) return false;
+        try { ecran = new EcranTele(this, d[0], urlTele); ecran.show(); dire("Le quiz est sur la télé"); return true; }
+        catch (WindowManager.InvalidDisplayException e) { ecran = null; return false; }
+    }
+
+    void choisirTele() {
+        if (recherche != null) recherche.arreter();
+        final List<Tele> teles = new ArrayList<Tele>();
+        final ArrayAdapter<String> noms = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1);
+        final String autre = "Autre télé : partager l'écran";
+        noms.add(autre);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("Recherche des télés du Wi-Fi…")
+            .setAdapter(noms, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface x, int i) { if (i < teles.size()) envoyer(teles.get(i)); else partager(); }
+            }).setNegativeButton("Annuler", null).create();
+        final Recherche r = new Recherche(this, new Recherche.Trouve() {
+            public void tele(final Tele t) { runOnUiThread(new Runnable() { public void run() {
+                if (!d.isShowing()) return;
+                d.setTitle("Choisissez la télé"); noms.insert(t.nom, teles.size()); teles.add(t);
+            } }); }
+        });
+        recherche = r;
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() { public void onDismiss(DialogInterface x) { r.arreter(); } });
+        d.show(); r.demarrer();
+        web.postDelayed(new Runnable() { public void run() { if (d.isShowing() && teles.isEmpty()) d.setTitle("Aucune télé trouvée"); } }, 9000);
+    }
+
+    void envoyer(final Tele t) {
+        final String url = urlTele; final SharedPreferences p = getSharedPreferences("teles", 0);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("Envoi vers " + t.nom)
+            .setMessage(t.type == Tele.CAST ? "Le quiz s'ouvre sur la télé…" : "Si la télé demande une autorisation, acceptez-la avec sa télécommande.").setNegativeButton("Masquer", null).show();
+        new Thread() { @Override public void run() {
+            String bilan; boolean ok = false;
+            try {
+                InputStream f = getAssets().open("lg.json"); java.util.Scanner lu = new java.util.Scanner(f, "UTF-8").useDelimiter("\\A"); String lg = lu.next(); lu.close();
+                Envoi.ouvrir(t, url, lg, new Envoi.Memoire() {
+                    public String lire(String c) { return p.getString(c, null); }
+                    public void ecrire(String c, String v) { p.edit().putString(c, v).apply(); }
+                });
+                ok = true; bilan = "Demande envoyée. Si rien ne s'affiche sur la télé, réessayez avec « Autre télé : partager l'écran ».";
+            } catch (SocketTimeoutException e) { bilan = "La télé n'a pas répondu. Acceptez la demande à l'écran, ou essayez « Autre télé : partager l'écran »."; }
+            catch (Exception e) { bilan = "Cette télé a refusé. Essayez « Autre télé : partager l'écran »."; }
+            final String b = bilan; final boolean bon = ok;
+            runOnUiThread(new Runnable() { public void run() { if (isFinishing()) return; if (d.isShowing()) { d.setTitle(bon ? t.nom : "Envoi impossible"); d.setMessage(b); } else dire(b); } });
+        } }.start();
+    }
+
+    /** Miracast, Smart View ou Google Cast : Android ouvre son propre choix de télé. */
+    void partager() {
+        String[] a = {"com.samsung.wfd.LAUNCH_WFD_PICKER_DLG", "android.settings.CAST_SETTINGS", "android.settings.WIFI_DISPLAY_SETTINGS"};
+        for (String x : a) try { startActivity(new Intent(x)); dire("Choisissez la télé, puis revenez au quiz"); return; } catch (Exception e) { /* suivant */ }
+        dire("Ouvrez le partage d'écran depuis les réglages rapides du téléphone");
+    }
+
+    @Override protected void onResume() { super.onResume(); deuxiemeEcran(); }
+
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
 
     @Override protected void onActivityResult(int code, int res, Intent d) {
@@ -75,5 +169,5 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (recherche != null) recherche.arreter(); if (ecran != null) ecran.dismiss(); web.destroy(); super.onDestroy(); }
 }

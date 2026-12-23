@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz en direct</title>
+<meta name="theme-color" content="#ffcf1a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Quiz"><link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffcf1a;--ink:#17131f;--paper:#fffdf5;--c0:#d81f3c;--c1:#1549d6;--c2:#08784a;--c3:#8a1f8f;--hot:#d81f3c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Dela Gothic One",Rubik,system-ui,sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:24px}p{margin:0}
+#app{min-height:100%;display:flex;flex-direction:column;max-width:1240px;margin:auto;padding:clamp(16px,3vw,40px);gap:clamp(16px,2.5vw,28px)}
+button,input,select{font:inherit;color:inherit}
+button{min-height:48px;border:0;border-radius:12px;padding:10px 20px;font-weight:600;cursor:pointer;background:var(--paper)}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--ink);color:#fff;font-weight:800;font-size:20px;min-height:60px;padding:12px 32px}
+:focus-visible{outline:4px solid var(--c1);outline-offset:2px}
+input,select{font-size:17px;min-height:48px;border:2px solid var(--ink);border-radius:10px;padding:8px 12px;background:#fff;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.sp{margin-left:auto}
+.note{background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px}
+svg.s{width:1.1em;height:1.1em;fill:currentColor;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* accueil */
+.home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+.buzz{display:grid;grid-template-columns:1fr 1fr;gap:12px;transform:rotate(-4deg);max-width:340px;margin:16px auto;width:100%}
+.buzz i{aspect-ratio:1.25;border-radius:22px;display:grid;place-items:center;color:#fff;font-size:58px;box-shadow:0 10px 0 var(--ink)}
+.home .go{margin-top:20px}.home p{margin-top:14px;max-width:46ch}
+.ed{background:var(--paper);border-radius:20px;padding:clamp(16px,3vw,28px);display:grid;gap:18px}
+.set{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}label{font-weight:600}
+.q{border-top:2px solid var(--ink);padding-top:16px;display:grid;gap:10px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts label{display:flex;gap:8px;align-items:center}.opts input[type=radio]{width:26px;min-height:26px;height:26px;flex:none;accent-color:var(--c2)}
+.q button{min-height:44px;background:#eee7d2;padding:8px 14px}
+.fic{background:#eee7d2;border-radius:12px;padding:10px 14px;cursor:pointer;position:relative}.fic input{position:absolute;inset:0;opacity:0;cursor:pointer}.fic:focus-within{outline:4px solid var(--c1)}
+.cl{background:#eee7d2}
+.ths{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.ths button{display:flex;gap:12px;align-items:center;text-align:left;min-height:64px;background:#eee7d2;padding:10px 14px}.ths b{font-size:24px;min-width:18px}.ths small{display:block;font-size:14px;font-weight:400}.ths button.c0{background:var(--c0)}.ths button.c1{background:var(--c1)}.ths button.c2{background:var(--c2)}.ths button.c3{background:var(--c3)}.ths [class^=c]{color:#fff}
+.cl[aria-pressed=true]{background:var(--ink);color:#fff}.sv{display:flex;gap:2px}.sv button:first-child{border-radius:12px 0 0 12px}.sv button:last-child{border-radius:0 12px 12px 0;min-width:44px;padding:8px}
+.ser{list-style:none;margin:8px 0 0;padding:0}.ser li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid #17131f55}.ser li b{font-size:20px;width:18px}.ser span{flex:1 1 180px;font-weight:600}.ser select{width:auto}
+.prog{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.prog li{color:#fff;border-radius:10px;padding:6px 12px;font-weight:600}
+.intro{color:#fff;border-radius:24px;padding:clamp(32px,7vw,90px) 20px;text-align:center}.intro h1{font-size:clamp(36px,7vw,84px)}
+/* salle */
+.lobby{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.qr{background:#fff;border-radius:24px;padding:14px;box-shadow:0 12px 0 var(--ink);text-align:center}
+.qr svg{display:block;width:100%;height:auto}.qr p{overflow-wrap:anywhere;font-size:15px;padding:4px 8px 8px}
+.code{font-size:clamp(34px,6vw,64px);letter-spacing:.04em}
+.ppl{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.ppl button{min-height:44px;padding:6px 14px;overflow-wrap:anywhere}.ppl button:hover{text-decoration:line-through}
+/* question */
+.ask{background:var(--paper);border-radius:20px;padding:clamp(18px,4vw,48px);text-align:center;font-size:clamp(24px,4vw,46px);flex:1;display:grid;place-items:center}
+.bar{height:16px;border-radius:8px;background:#fff8;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);transform-origin:left}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.a{display:flex;gap:14px;align-items:center;text-align:left;color:#fff;border-radius:16px;padding:18px 20px;font-weight:800;font-size:clamp(17px,2.4vw,28px);line-height:1.2;min-height:84px;position:relative;overflow:hidden;overflow-wrap:anywhere}
+.a b{margin-left:auto;padding-left:8px}.a.no{opacity:.6}.a.ok{outline:6px solid var(--ink)}
+.c0{background:var(--c0)}.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rank li{display:flex;gap:14px;background:var(--paper);border-radius:12px;padding:12px 18px;font-weight:600;font-size:clamp(17px,2vw,22px)}
+.rank li:first-child{background:var(--ink);color:#fff}.rank span:last-child{margin-left:auto;font-variant-numeric:tabular-nums}.rank .n{overflow-wrap:anywhere}
+.tvb{background:var(--paper);border-radius:16px;padding:18px}.tvb p{margin-top:8px;overflow-wrap:anywhere}.tvb a:empty{display:none!important}.tvb a{display:inline-block;background:var(--ink);color:#fff;border-radius:12px;padding:12px 20px;font-weight:600;text-decoration:none}
+#pied{font-size:15px;margin-top:auto}
+/* écran télé : tout tient dans la hauteur de l'écran */
+.tele #app{max-width:none;height:100vh;min-height:0;padding:4vh 4vw;gap:3vh;font-size:max(16px,2.6vh);overflow:hidden}
+.tele h1{font-size:clamp(28px,7vh,120px)}.tele h2{font-size:max(20px,3.6vh)}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4vw;align-items:center;height:100%}.tl .qr svg{width:min(74vh,42vw);height:min(74vh,42vw)}.tl .qr p{max-width:min(74vh,42vw);font-size:max(14px,2.2vh)}.tl>div:last-child{display:grid;gap:2.6vh;justify-items:start}
+.tl .prog{margin:0}.noms{display:flex;flex-wrap:wrap;gap:10px;max-height:24vh;overflow:hidden}.noms span{background:var(--paper);border-radius:10px;padding:.3em .7em;font-weight:600}
+.ts{flex:1;color:#fff;border-radius:3vh;display:grid;place-content:center;justify-items:center;gap:3vh;text-align:center;padding:4vh}.ts h1{font-size:clamp(40px,14vh,220px)}.ts b{font-size:max(20px,4vh)}
+.tq{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4vw;align-items:center;background:var(--paper);border-radius:3vh;padding:3vh 4vw}
+#ch{position:relative;width:min(34vh,24vw);height:min(34vh,24vw)}#ch svg{width:100%;height:100%;transform:rotate(-90deg)}#ch circle{fill:none;stroke:#e6dcbd;stroke-width:4}#chc{stroke:var(--ink)!important;stroke-dasharray:100}#chn{position:absolute;inset:0;display:grid;place-items:center;font:800 min(14vh,10vw)/1 Rubik,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#ch.vite{color:var(--hot)}#ch.vite #chc{stroke:var(--hot)!important}
+.eq{display:flex;gap:1vh;align-items:end;height:14vh;margin-bottom:3vh}.eq i{width:2.4vh;height:100%;border-radius:1vh;background:var(--c1);transform-origin:bottom;animation:eq .9s ease-in-out infinite alternate}.eq i:nth-child(3n){background:var(--c0);animation-duration:.6s}.eq i:nth-child(3n+1){background:var(--c2);animation-duration:.75s}@keyframes eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+.tele .ans{gap:2vh}.tele .a{min-height:13vh;padding:1vh 2vw;font-size:clamp(18px,4.6vh,72px);border-radius:2vh}.tele .tr{font-size:clamp(24px,5.4vh,90px)}.tele .rank{gap:1vh}.tele .rank li{font-size:max(16px,2.8vh);padding:.9vh 1.6vw}
+.pod{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;align-items:end;max-width:1500px;width:100%;margin:auto}.pod div{display:grid;gap:1vh;text-align:center;overflow-wrap:anywhere}.pod .n{font-size:max(20px,4.4vh)}.pod i{font-style:normal;color:#fff;border-radius:2vh 2vh 0 0;padding-top:2vh;font-size:9vh}.p0 i{height:48vh}.p1 i{height:34vh}.p2 i{height:24vh}
+@media(max-aspect-ratio:1/1){.tele #app{height:auto;min-height:100%;overflow:visible}.tl{grid-template-columns:minmax(0,1fr)}.tl .qr svg,.tl .qr p{width:100%;max-width:none;height:auto}}
+[hidden]{display:none!important}
+.spo{display:inline-block;background:var(--ink);color:#fff;border-radius:12px;padding:16px 30px;font-weight:800;font-size:20px;text-decoration:none}
+.gr{grid-column:1/-1;font-size:17px!important;margin-top:6px}.lan{background:var(--paper);border-radius:16px;padding:18px 20px}div.lan:not(.row){display:grid;gap:16px;justify-items:start;padding:clamp(20px,4vw,44px)}.lan h1{overflow-wrap:anywhere}
+.jug{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.jug button{color:#fff;font-size:20px;min-height:96px}@media(max-width:600px){.jug{grid-template-columns:minmax(0,1fr)}.jug button{min-height:72px}}
+.tb.c2{background:var(--c2)!important}
+.tb{display:grid;place-items:center;text-align:center;min-height:26vh;border-radius:3vh;background:var(--ink);color:#fff;font-weight:800;font-size:clamp(28px,9vh,140px);line-height:1.1;padding:2vh 3vw;overflow-wrap:anywhere}
+#bz{justify-self:center;width:min(76vw,320px);height:min(76vw,320px);border-radius:50%;background:var(--hot);color:#fff;font-weight:800;font-size:44px;box-shadow:0 14px 0 var(--ink);touch-action:manipulation;margin:12px 0 20px}#bz:active{transform:translateY(10px);box-shadow:0 4px 0 var(--ink)}
+/* téléphone */
+.ph{max-width:520px;width:100%;margin:auto;display:grid;gap:18px;text-align:center}
+.pq .ans{flex:1;grid-auto-rows:1fr}.pq .a{min-height:120px;width:100%;flex-direction:column;justify-content:center;text-align:center;font-size:19px;padding:12px}.pq .a svg{font-size:34px}
+.pq h2{text-align:center}
+.res{color:#fff;border-radius:24px;padding:36px 20px;display:grid;gap:12px}.res .big{font-size:38px}
+#off{position:fixed;left:16px;right:16px;bottom:16px;text-align:center;z-index:2}#off[hidden]{display:none}
+@media(max-width:760px){.home,.lobby{grid-template-columns:minmax(0,1fr)}.buzz{max-width:210px;order:-1;margin:4px auto 16px}.buzz i{font-size:38px;border-radius:16px}.opts,.set{grid-template-columns:minmax(0,1fr)}.host .ans{gap:8px}.host .a{padding:12px;min-height:64px;gap:8px}}
+</style></head><body>
+<main id="app"></main><div id="off" class="note" role="status" hidden></div>
+<!--LIBS-->
+<script>
+{
+// Relais publics gratuits. La 1re lettre du code de salle indique lequel est utilisé.
+const RELAIS={A:'wss://broker.emqx.io:8084/mqtt',B:'wss://broker.hivemq.com:8884/mqtt'};
+const NS=5,NQ=10; // séries par partie, questions par série
+// Niveaux : F = 10 faciles, M = 5 faciles puis 5 difficiles, D = 10 difficiles. Dans une question, d vaut 0 (facile) ou 1 (difficile).
+const NIV={F:'Facile',M:'Moyen',D:'Difficile'},BESOIN={F:[10,0],M:[5,5],D:[0,10]};
+const EXEMPLE={titre:'Le grand quiz',duree:20,niv:'M',parties:[],choix:['t0','t1','t2','t3','t4'].map(t=>({t,n:'M'})),themes:[
+{"id":"t0","nom":"Culture générale","q":[
+{"t": "Quelle est la plus grande planète du système solaire ?", "o": ["Jupiter", "Neptune", "Saturne", "Uranus"], "b": 0, "d": 0},
+{"t": "Combien de touches compte un piano classique ?", "o": ["76", "82", "88", "96"], "b": 2, "d": 0},
+{"t": "Quelle est la capitale de l’Australie ?", "o": ["Perth", "Canberra", "Melbourne", "Sydney"], "b": 1, "d": 0},
+{"t": "Quel métal est liquide à température ambiante ?", "o": ["L’étain", "Le plomb", "Le mercure", "Le zinc"], "b": 2, "d": 0},
+{"t": "En quelle année l’homme a-t-il marché sur la Lune pour la première fois ?", "o": ["1965", "1969", "1972", "1975"], "b": 1, "d": 0},
+{"t": "Combien de cœurs possède une pieuvre ?", "o": ["1", "2", "3", "8"], "b": 2, "d": 0},
+{"t": "Qui a peint « La Nuit étoilée » en 1889 ?", "o": ["Paul Gauguin", "Paul Cézanne", "Claude Monet", "Vincent van Gogh"], "b": 3, "d": 0},
+{"t": "Quel pays compte le plus de fuseaux horaires, outre-mer compris ?", "o": ["La Russie", "La France", "Les États-Unis", "La Chine"], "b": 1, "d": 0},
+{"t": "Quel est l’os le plus long du corps humain ?", "o": ["Le radius", "Le tibia", "L’humérus", "Le fémur"], "b": 3, "d": 0},
+{"t": "Combien de cases y a-t-il sur un échiquier ?", "o": ["49", "56", "64", "81"], "b": 2, "d": 0},
+{"t": "Combien d’os compte le squelette d’un adulte ?", "o": ["186", "206", "226", "256"], "b": 1, "d": 1},
+{"t": "Quelle est la monnaie de la Pologne ?", "o": ["L’euro", "La couronne", "Le zloty", "Le forint"], "b": 2, "d": 1},
+{"t": "Quelle langue compte le plus de locuteurs natifs ?", "o": ["Le mandarin", "L’hindi", "L’espagnol", "L’anglais"], "b": 0, "d": 1},
+{"t": "Qui a peint « Guernica » ?", "o": ["Salvador Dalí", "Pablo Picasso", "Francisco de Goya", "Joan Miró"], "b": 1, "d": 1},
+{"t": "Que collectionne un philatéliste ?", "o": ["Des cartes postales", "Des papillons", "Des pièces", "Des timbres"], "b": 3, "d": 1},
+{"t": "Combien de faces a un icosaèdre ?", "o": ["12", "16", "20", "24"], "b": 2, "d": 1},
+{"t": "Que vaut la lettre D en chiffres romains ?", "o": ["50", "100", "500", "1000"], "b": 2, "d": 1},
+{"t": "Quelle ville est surnommée la Sérénissime ?", "o": ["Venise", "Florence", "Gênes", "Vienne"], "b": 0, "d": 1},
+{"t": "Combien d’étoiles y a-t-il sur le drapeau européen ?", "o": ["12", "15", "27", "28"], "b": 0, "d": 1},
+{"t": "De quoi a peur une personne coulrophobe ?", "o": ["Des orages", "Des clowns", "Des serpents", "Du vide"], "b": 1, "d": 1}]},
+{"id":"t1","nom":"Cinéma et séries","q":[
+{"t": "Qui a réalisé « Titanic », sorti en 1997 ?", "o": ["Ridley Scott", "James Cameron", "Christopher Nolan", "Steven Spielberg"], "b": 1, "d": 0},
+{"t": "Qui joue Jack Sparrow dans « Pirates des Caraïbes » ?", "o": ["Brad Pitt", "Hugh Jackman", "Orlando Bloom", "Johnny Depp"], "b": 3, "d": 0},
+{"t": "Quelle actrice incarne Amélie Poulain ?", "o": ["Marion Cotillard", "Juliette Binoche", "Audrey Tautou", "Mélanie Laurent"], "b": 2, "d": 0},
+{"t": "Dans « Matrix », quelle pilule Neo choisit-il ?", "o": ["La rouge", "La blanche", "La bleue", "La verte"], "b": 0, "d": 0},
+{"t": "Qui partage l’affiche d’« Intouchables » avec Omar Sy ?", "o": ["François Cluzet", "Jean Dujardin", "Gad Elmaleh", "Vincent Cassel"], "b": 0, "d": 0},
+{"t": "Quelle matière enseigne Walter White dans « Breaking Bad » ?", "o": ["La physique", "La biologie", "Les maths", "La chimie"], "b": 3, "d": 0},
+{"t": "Dans quelle ville se déroule « Stranger Things » ?", "o": ["Derry", "Riverdale", "Hawkins", "Springfield"], "b": 2, "d": 0},
+{"t": "Quel film a reçu l’Oscar du meilleur film à la cérémonie de 2020 ?", "o": ["1917", "Parasite", "Joker", "Le Mans 66"], "b": 1, "d": 0},
+{"t": "Quelle voiture voyage dans le temps dans « Retour vers le futur » ?", "o": ["Une Porsche", "Une Mustang", "Une Ferrari", "Une DeLorean"], "b": 3, "d": 0},
+{"t": "Qui a composé la musique de « Star Wars » ?", "o": ["Danny Elfman", "John Williams", "Hans Zimmer", "Ennio Morricone"], "b": 1, "d": 0},
+{"t": "Qui a réalisé « Pulp Fiction » ?", "o": ["Martin Scorsese", "David Fincher", "Quentin Tarantino", "Joel Coen"], "b": 2, "d": 1},
+{"t": "Quel film a reçu la Palme d’or à Cannes en 2023 ?", "o": ["Anora", "Titane", "Sans filtre", "Anatomie d’une chute"], "b": 3, "d": 1},
+{"t": "Combien d’Oscars « Titanic » a-t-il remportés ?", "o": ["8", "9", "11", "14"], "b": 2, "d": 1},
+{"t": "Qui a réalisé « 2001, l’Odyssée de l’espace » ?", "o": ["George Lucas", "Stanley Kubrick", "Ridley Scott", "Andreï Tarkovski"], "b": 1, "d": 1},
+{"t": "Comment s’appelle l’hôtel de « Shining » ?", "o": ["L’Overlook", "Le Bates Motel", "Le Continental", "Le Grand Budapest"], "b": 0, "d": 1},
+{"t": "Qui joue Vito Corleone dans « Le Parrain » de 1972 ?", "o": ["Robert De Niro", "James Caan", "Marlon Brando", "Al Pacino"], "b": 2, "d": 1},
+{"t": "Quel mot prononce Kane en mourant dans « Citizen Kane » ?", "o": ["Susan", "Xanadu", "Liberty", "Rosebud"], "b": 3, "d": 1},
+{"t": "En quelle année est sorti « Le Chanteur de jazz », pionnier du parlant ?", "o": ["1915", "1927", "1935", "1941"], "b": 1, "d": 1},
+{"t": "Qui a réalisé « Les Quatre Cents Coups » ?", "o": ["François Truffaut", "Éric Rohmer", "Jean-Luc Godard", "Claude Chabrol"], "b": 0, "d": 1},
+{"t": "Comment s’appelle l’épée de Jon Snow dans « Game of Thrones » ?", "o": ["Aiguille", "Grand-Griffe", "Glace", "Féale"], "b": 1, "d": 1}]},
+{"id":"t2","nom":"Musique","q":[
+{"t": "De quel groupe Freddie Mercury était-il le chanteur ?", "o": ["Pink Floyd", "The Rolling Stones", "Genesis", "Queen"], "b": 3, "d": 0},
+{"t": "Combien de cordes a une guitare classique ?", "o": ["4", "5", "6", "8"], "b": 2, "d": 0},
+{"t": "Qui a sorti l’album « Thriller » en 1982 ?", "o": ["Michael Jackson", "Stevie Wonder", "Lionel Richie", "Prince"], "b": 0, "d": 0},
+{"t": "De quelle ville viennent les Beatles ?", "o": ["Birmingham", "Liverpool", "Manchester", "Londres"], "b": 1, "d": 0},
+{"t": "Quel duo français jouait avec des casques de robots ?", "o": ["Justice", "Cassius", "Daft Punk", "Air"], "b": 2, "d": 0},
+{"t": "Quel compositeur était sourd à la création de sa 9e symphonie ?", "o": ["Haydn", "Beethoven", "Mozart", "Schubert"], "b": 1, "d": 0},
+{"t": "Qui chantait « La Vie en rose » en 1947 ?", "o": ["Barbara", "Françoise Hardy", "Édith Piaf", "Dalida"], "b": 2, "d": 0},
+{"t": "De quel pays vient le chanteur Stromae ?", "o": ["La Belgique", "Le Canada", "La France", "La Suisse"], "b": 0, "d": 0},
+{"t": "Qui a composé « Les Quatre Saisons » ?", "o": ["Puccini", "Bach", "Verdi", "Vivaldi"], "b": 3, "d": 0},
+{"t": "À quelle famille d’instruments appartient le saxophone ?", "o": ["Les percussions", "Les cordes", "Les cuivres", "Les bois"], "b": 3, "d": 0},
+{"t": "Qui a composé le « Boléro » ?", "o": ["Debussy", "Ravel", "Fauré", "Satie"], "b": 1, "d": 1},
+{"t": "Qui a composé l’opéra « Carmen » ?", "o": ["Gounod", "Puccini", "Verdi", "Bizet"], "b": 3, "d": 1},
+{"t": "Qui est le batteur de Nirvana sur l’album « Nevermind » ?", "o": ["Krist Novoselic", "Taylor Hawkins", "Dave Grohl", "Lars Ulrich"], "b": 2, "d": 1},
+{"t": "Combien de demi-tons y a-t-il dans une octave ?", "o": ["7", "8", "10", "12"], "b": 3, "d": 1},
+{"t": "Quel groupe a sorti « The Dark Side of the Moon » ?", "o": ["Pink Floyd", "Genesis", "Deep Purple", "Led Zeppelin"], "b": 0, "d": 1},
+{"t": "Quel est le vrai nom de famille de David Bowie ?", "o": ["Dwight", "Smith", "Sumner", "Jones"], "b": 3, "d": 1},
+{"t": "Avec quelle chanson ABBA a-t-il gagné l’Eurovision en 1974 ?", "o": ["Waterloo", "Fernando", "Mamma Mia", "Dancing Queen"], "b": 0, "d": 1},
+{"t": "De quel pays vient la chanteuse Björk ?", "o": ["La Suède", "L’Islande", "La Norvège", "La Finlande"], "b": 1, "d": 1},
+{"t": "De quel instrument jouait Miles Davis ?", "o": ["La contrebasse", "La batterie", "La trompette", "Le saxophone"], "b": 2, "d": 1},
+{"t": "Dans quelle ville Mozart est-il né ?", "o": ["Vienne", "Salzbourg", "Prague", "Munich"], "b": 1, "d": 1}]},
+{"id":"t3","nom":"Sport","q":[
+{"t": "Combien de joueurs par équipe sur le terrain au rugby à XV ?", "o": ["11", "13", "15", "18"], "b": 2, "d": 0},
+{"t": "Qui a gagné la Coupe du monde de football masculine 2018 ?", "o": ["Le Brésil", "La France", "La Croatie", "L’Allemagne"], "b": 1, "d": 0},
+{"t": "Combien d’anneaux compte le drapeau olympique ?", "o": ["4", "5", "6", "7"], "b": 1, "d": 0},
+{"t": "Quelle est la distance d’un marathon ?", "o": ["38,500 km", "40 km", "42,195 km", "45 km"], "b": 2, "d": 0},
+{"t": "Sur quelle surface joue-t-on à Roland-Garros ?", "o": ["Le dur", "Le gazon", "La terre battue", "La moquette"], "b": 2, "d": 0},
+{"t": "Quel maillot porte le leader du Tour de France ?", "o": ["Le jaune", "Le vert", "Le maillot à pois", "Le blanc"], "b": 0, "d": 0},
+{"t": "Quelle ville a accueilli les Jeux olympiques d’été de 2024 ?", "o": ["Rio de Janeiro", "Los Angeles", "Tokyo", "Paris"], "b": 3, "d": 0},
+{"t": "Au basket, combien vaut un panier marqué derrière l’arc ?", "o": ["1 point", "2 points", "3 points", "4 points"], "b": 2, "d": 0},
+{"t": "Dans quel pays le judo est-il né ?", "o": ["La Chine", "Le Japon", "La Corée", "Le Brésil"], "b": 1, "d": 0},
+{"t": "Pour quel pays courait Usain Bolt ?", "o": ["Les États-Unis", "Le Kenya", "La Jamaïque", "Les Bahamas"], "b": 2, "d": 0},
+{"t": "Quel pays a gagné la première Coupe du monde de football, en 1930 ?", "o": ["L’Italie", "Le Brésil", "L’Uruguay", "L’Argentine"], "b": 2, "d": 1},
+{"t": "Combien de temps dure un tiers-temps au hockey sur glace ?", "o": ["15 minutes", "20 minutes", "25 minutes", "30 minutes"], "b": 1, "d": 1},
+{"t": "Où ont eu lieu les premiers Jeux olympiques modernes, en 1896 ?", "o": ["Athènes", "Londres", "Rome", "Paris"], "b": 0, "d": 1},
+{"t": "Au golf, comment appelle-t-on un trou joué en deux coups sous le par ?", "o": ["Un albatros", "Un eagle", "Un birdie", "Un bogey"], "b": 1, "d": 1},
+{"t": "Combien de joueurs par équipe sur le terrain au handball ?", "o": ["6", "7", "8", "9"], "b": 1, "d": 1},
+{"t": "Combien de fois Rafael Nadal a-t-il gagné Roland-Garros ?", "o": ["10", "12", "14", "16"], "b": 2, "d": 1},
+{"t": "À quelle hauteur se trouve un panier de basket ?", "o": ["2,85 m", "3,05 m", "3,20 m", "3,50 m"], "b": 1, "d": 1},
+{"t": "Quelle est la dernière épreuve du décathlon masculin ?", "o": ["Le 400 m", "La perche", "Le javelot", "Le 1 500 m"], "b": 3, "d": 1},
+{"t": "Quel est le temps du record du monde du 100 m d’Usain Bolt ?", "o": ["9,58 s", "9,63 s", "9,69 s", "9,72 s"], "b": 0, "d": 1},
+{"t": "Combien de buts Just Fontaine a-t-il marqués à la Coupe du monde 1958 ?", "o": ["9", "11", "13", "15"], "b": 2, "d": 1}]},
+{"id":"t4","nom":"Géographie","q":[
+{"t": "Quel est le plus grand pays du monde par sa superficie ?", "o": ["La Chine", "Les États-Unis", "La Russie", "Le Canada"], "b": 2, "d": 0},
+{"t": "Quelle est la capitale du Canada ?", "o": ["Ottawa", "Toronto", "Vancouver", "Montréal"], "b": 0, "d": 0},
+{"t": "Quel fleuve traverse Londres ?", "o": ["Le Rhin", "Le Danube", "Le Severn", "La Tamise"], "b": 3, "d": 0},
+{"t": "Quel est le plus haut sommet du monde, mesuré depuis le niveau de la mer ?", "o": ["Le K2", "L’Everest", "Le Kilimandjaro", "Le mont Blanc"], "b": 1, "d": 0},
+{"t": "Dans quel pays se trouve le Machu Picchu ?", "o": ["Le Mexique", "Le Pérou", "La Bolivie", "Le Chili"], "b": 1, "d": 0},
+{"t": "Quel est le plus vaste océan ?", "o": ["L’Arctique", "L’océan Indien", "Le Pacifique", "L’Atlantique"], "b": 2, "d": 0},
+{"t": "Sur quel continent se trouve le désert de Gobi ?", "o": ["L’Afrique", "L’Océanie", "L’Amérique", "L’Asie"], "b": 3, "d": 0},
+{"t": "Quelle est la capitale de la Turquie ?", "o": ["Ankara", "Antalya", "Izmir", "Istanbul"], "b": 0, "d": 0},
+{"t": "Combien de régions compte la France métropolitaine depuis 2016 ?", "o": ["12", "13", "18", "22"], "b": 1, "d": 0},
+{"t": "Quel pays a la forme d’une botte ?", "o": ["La Croatie", "La Grèce", "L’Italie", "Le Portugal"], "b": 2, "d": 0},
+{"t": "Quelle est la capitale du Kazakhstan ?", "o": ["Tachkent", "Astana", "Almaty", "Bichkek"], "b": 1, "d": 1},
+{"t": "Quel est le lac le plus profond du monde ?", "o": ["Le lac Baïkal", "Le lac Titicaca", "Le lac Supérieur", "Le lac Tanganyika"], "b": 0, "d": 1},
+{"t": "Quelle est la capitale de la Nouvelle-Zélande ?", "o": ["Auckland", "Hamilton", "Christchurch", "Wellington"], "b": 3, "d": 1},
+{"t": "Quel pays est entièrement entouré par l’Afrique du Sud ?", "o": ["L’Eswatini", "La Namibie", "Le Lesotho", "Le Botswana"], "b": 2, "d": 1},
+{"t": "Quel détroit sépare l’Asie de l’Amérique ?", "o": ["Magellan", "Béring", "Ormuz", "Gibraltar"], "b": 1, "d": 1},
+{"t": "Quelle est la capitale de la Birmanie ?", "o": ["Rangoun", "Mandalay", "Naypyidaw", "Vientiane"], "b": 2, "d": 1},
+{"t": "Quel est le plus petit pays du monde ?", "o": ["Saint-Marin", "Monaco", "Nauru", "Le Vatican"], "b": 3, "d": 1},
+{"t": "Quel pays compte le plus d’îles ?", "o": ["La Suède", "La Grèce", "L’Indonésie", "Les Philippines"], "b": 0, "d": 1},
+{"t": "Quel est le point culminant de l’Afrique ?", "o": ["Le mont Kenya", "Le mont Cameroun", "Le Kilimandjaro", "Le Toubkal"], "b": 2, "d": 1},
+{"t": "Quel fleuve traverse Bagdad ?", "o": ["Le Tigre", "Le Jourdain", "L’Euphrate", "Le Nil"], "b": 0, "d": 1}]},
+{"id":"t5","nom":"Histoire","q":[
+{"t": "En quelle année a eu lieu la prise de la Bastille ?", "o": ["1715", "1789", "1804", "1848"], "b": 1, "d": 0},
+{"t": "Qui a été sacré empereur des Français en 1804 ?", "o": ["Charlemagne", "Louis XVI", "Napoléon III", "Napoléon Ier"], "b": 3, "d": 0},
+{"t": "Quel roi était surnommé le Roi-Soleil ?", "o": ["Louis XIV", "Louis XIII", "Louis XV", "Louis XVI"], "b": 0, "d": 0},
+{"t": "En quelle année le mur de Berlin est-il tombé ?", "o": ["1985", "1987", "1989", "1991"], "b": 2, "d": 0},
+{"t": "En quelle année Christophe Colomb a-t-il atteint l’Amérique ?", "o": ["1453", "1492", "1515", "1607"], "b": 1, "d": 0},
+{"t": "Quel chef gaulois a été vaincu à Alésia ?", "o": ["Brennus", "Ambiorix", "Vercingétorix", "Clovis"], "b": 2, "d": 0},
+{"t": "Quand a été signé l’armistice de la Première Guerre mondiale ?", "o": ["Le 6 juin 1944", "Le 11 novembre 1918", "Le 8 mai 1945", "Le 14 juillet 1919"], "b": 1, "d": 0},
+{"t": "Qui a été la première femme à recevoir un prix Nobel ?", "o": ["Simone Veil", "Marie Curie", "Rosalind Franklin", "Irène Joliot-Curie"], "b": 1, "d": 0},
+{"t": "Qui a mis au point l’imprimerie à caractères mobiles en Europe ?", "o": ["Léonard de Vinci", "Copernic", "Gutenberg", "Galilée"], "b": 2, "d": 0},
+{"t": "Quelle ville le Vésuve a-t-il ensevelie en l’an 79 ?", "o": ["Rome", "Athènes", "Carthage", "Pompéi"], "b": 3, "d": 0},
+{"t": "En quelle année a eu lieu la bataille de Marignan ?", "o": ["1415", "1515", "1525", "1589"], "b": 1, "d": 1},
+{"t": "En quelle année l’édit de Nantes a-t-il été signé ?", "o": ["1572", "1598", "1610", "1685"], "b": 1, "d": 1},
+{"t": "Qui a été le dernier tsar de Russie ?", "o": ["Nicolas II", "Pierre le Grand", "Alexandre III", "Nicolas Ier"], "b": 0, "d": 1},
+{"t": "En quelle année Constantinople est-elle tombée aux mains des Ottomans ?", "o": ["1204", "1453", "1492", "1571"], "b": 1, "d": 1},
+{"t": "Qui a été élu président de la République française en 1969 ?", "o": ["Valéry Giscard d’Estaing", "Charles de Gaulle", "Alain Poher", "Georges Pompidou"], "b": 3, "d": 1},
+{"t": "Quelle épouse d’Henri VIII a été exécutée en 1536 ?", "o": ["Catherine d’Aragon", "Anne Boleyn", "Jeanne Seymour", "Catherine Howard"], "b": 1, "d": 1},
+{"t": "En quelle année Charlemagne a-t-il été couronné empereur ?", "o": ["732", "800", "843", "987"], "b": 1, "d": 1},
+{"t": "Quel traité de 1919 a été signé avec l’Allemagne ?", "o": ["Neuilly", "Sèvres", "Versailles", "Trianon"], "b": 2, "d": 1},
+{"t": "Qui a franchi le Rubicon en 49 av. J.-C. ?", "o": ["Auguste", "Jules César", "Hannibal", "Pompée"], "b": 1, "d": 1},
+{"t": "Quel pays a accordé le droit de vote aux femmes dès 1893 ?", "o": ["La Finlande", "Le Royaume-Uni", "Les États-Unis", "La Nouvelle-Zélande"], "b": 3, "d": 1}]},
+{"id":"t6","nom":"Sciences et nature","q":[
+{"t": "Quelle est la formule chimique de l’eau ?", "o": ["O₂", "H₂O", "NaCl", "CO₂"], "b": 1, "d": 0},
+{"t": "Quelle planète est la plus proche du Soleil ?", "o": ["Mercure", "La Terre", "Vénus", "Mars"], "b": 0, "d": 0},
+{"t": "Quel gaz est le plus abondant dans l’air ?", "o": ["L’argon", "L’oxygène", "Le dioxyde de carbone", "L’azote"], "b": 3, "d": 0},
+{"t": "Combien de pattes a une araignée ?", "o": ["6", "8", "10", "12"], "b": 1, "d": 0},
+{"t": "Quel est l’animal terrestre le plus rapide ?", "o": ["L’autruche", "Le lévrier", "Le guépard", "Le lion"], "b": 2, "d": 0},
+{"t": "Combien de dents a un adulte, dents de sagesse comprises ?", "o": ["28", "30", "32", "36"], "b": 2, "d": 0},
+{"t": "Quel est le plus gros animal du monde ?", "o": ["Le requin-baleine", "Le cachalot", "L’éléphant d’Afrique", "La baleine bleue"], "b": 3, "d": 0},
+{"t": "Qui a formulé la théorie de la relativité générale ?", "o": ["Niels Bohr", "Stephen Hawking", "Albert Einstein", "Isaac Newton"], "b": 2, "d": 0},
+{"t": "Quel est le symbole chimique de l’or ?", "o": ["Ag", "Au", "Fe", "Or"], "b": 1, "d": 0},
+{"t": "Quel mammifère vole vraiment en battant des ailes ?", "o": ["La chauve-souris", "L’ornithorynque", "L’écureuil volant", "Le lémurien"], "b": 0, "d": 0},
+{"t": "Quel est le symbole chimique du potassium ?", "o": ["Pt", "Po", "K", "P"], "b": 2, "d": 1},
+{"t": "Quelle est environ la vitesse de la lumière dans le vide ?", "o": ["30 000 km/s", "150 000 km/s", "300 000 km/s", "500 000 km/s"], "b": 2, "d": 1},
+{"t": "Sur quelle planète une rotation dure-t-elle plus longtemps qu’une année ?", "o": ["Mercure", "Neptune", "Mars", "Vénus"], "b": 3, "d": 1},
+{"t": "Quel organe produit l’insuline ?", "o": ["Le rein", "Le pancréas", "Le foie", "La rate"], "b": 1, "d": 1},
+{"t": "Quelle est l’unité de la résistance électrique ?", "o": ["L’ohm", "Le volt", "Le watt", "L’ampère"], "b": 0, "d": 1},
+{"t": "Combien de chromosomes contient en général une cellule humaine ?", "o": ["23", "44", "46", "48"], "b": 2, "d": 1},
+{"t": "Quel est le minéral le plus dur sur l’échelle de Mohs ?", "o": ["Le diamant", "Le quartz", "Le corindon", "La topaze"], "b": 0, "d": 1},
+{"t": "Quel est le numéro atomique du carbone ?", "o": ["4", "6", "8", "12"], "b": 1, "d": 1},
+{"t": "Qui a découvert la pénicilline en 1928 ?", "o": ["Robert Koch", "Edward Jenner", "Alexander Fleming", "Louis Pasteur"], "b": 2, "d": 1},
+{"t": "Quelle est la plus grande lune du système solaire ?", "o": ["Triton", "Titan", "Callisto", "Ganymède"], "b": 3, "d": 1}]},
+{"id":"t7","nom":"Jeux vidéo","q":[
+{"t": "Quel est le métier le plus connu de Mario ?", "o": ["Facteur", "Pompier", "Plombier", "Cuisinier"], "b": 2, "d": 0},
+{"t": "Quel studio a créé « Minecraft » ?", "o": ["Ubisoft", "Epic Games", "Valve", "Mojang"], "b": 3, "d": 0},
+{"t": "Comment s’appelle le héros de « The Legend of Zelda » ?", "o": ["Epona", "Link", "Ganon", "Zelda"], "b": 1, "d": 0},
+{"t": "De quelle couleur est Pac-Man ?", "o": ["Jaune", "Rouge", "Vert", "Bleu"], "b": 0, "d": 0},
+{"t": "Quel animal est Sonic ?", "o": ["Un chat", "Un hérisson", "Un écureuil", "Un renard"], "b": 1, "d": 0},
+{"t": "Quelle console Sony a-t-elle lancée au Japon en 1994 ?", "o": ["La PS Vita", "La PlayStation 2", "La PlayStation", "La PSP"], "b": 2, "d": 0},
+{"t": "Quel éditeur français publie « Assassin’s Creed » ?", "o": ["Focus", "Nacon", "Quantic Dream", "Ubisoft"], "b": 3, "d": 0},
+{"t": "Combien de joueurs par équipe dans une partie classique de « League of Legends » ?", "o": ["3", "5", "6", "10"], "b": 1, "d": 0},
+{"t": "De quel type est Pikachu ?", "o": ["Électrik", "Feu", "Psy", "Normal"], "b": 0, "d": 0},
+{"t": "Dans quel pays « Tetris » a-t-il été créé ?", "o": ["La France", "L’Union soviétique", "Le Japon", "Les États-Unis"], "b": 1, "d": 0},
+{"t": "En quelle année « Pac-Man » est-il sorti ?", "o": ["1975", "1980", "1985", "1990"], "b": 1, "d": 1},
+{"t": "Sous quel nom Mario est-il apparu dans « Donkey Kong » ?", "o": ["Plumber", "Jumpman", "Red Man", "Super Joe"], "b": 1, "d": 1},
+{"t": "Qui a créé « Super Mario » et « Zelda » chez Nintendo ?", "o": ["Satoru Iwata", "Masahiro Sakurai", "Hideo Kojima", "Shigeru Miyamoto"], "b": 3, "d": 1},
+{"t": "Dans quelle ville se déroule « GTA V » ?", "o": ["Los Santos", "Liberty City", "Vice City", "San Fierro"], "b": 0, "d": 1},
+{"t": "Quel studio a développé « The Witcher 3 » ?", "o": ["BioWare", "Larian", "CD Projekt Red", "Bethesda"], "b": 2, "d": 1},
+{"t": "Quelle intelligence artificielle dirige les tests dans « Portal » ?", "o": ["GLaDOS", "Cortana", "SHODAN", "HAL 9000"], "b": 0, "d": 1},
+{"t": "Quel Pokémon porte le numéro 1 du Pokédex national ?", "o": ["Pikachu", "Salamèche", "Mew", "Bulbizarre"], "b": 3, "d": 1},
+{"t": "Quel studio développe « Warframe » ?", "o": ["Respawn", "Bungie", "Digital Extremes", "Grinding Gear Games"], "b": 2, "d": 1},
+{"t": "Comment s’appelle le héros de « Halo » ?", "o": ["Marcus Fenix", "Master Chief", "Commandant Shepard", "Samus Aran"], "b": 1, "d": 1},
+{"t": "Quel studio a développé « Dark Souls » ?", "o": ["Team Ninja", "Capcom", "PlatinumGames", "FromSoftware"], "b": 3, "d": 1}]},
+{"id":"t8","nom":"Cuisine","q":[
+{"t": "Quel est l’ingrédient principal du guacamole ?", "o": ["La courgette", "Le concombre", "L’avocat", "Le petit pois"], "b": 2, "d": 0},
+{"t": "De quel pays vient la paella ?", "o": ["Le Portugal", "L’Espagne", "L’Italie", "Le Mexique"], "b": 1, "d": 0},
+{"t": "Quelle épice est considérée comme la plus chère au monde ?", "o": ["Le safran", "La cannelle", "La vanille", "La cardamome"], "b": 0, "d": 0},
+{"t": "Avec quel lait fabrique-t-on le roquefort ?", "o": ["Le lait de chèvre", "Le lait de vache", "Le lait de bufflonne", "Le lait de brebis"], "b": 3, "d": 0},
+{"t": "Avec quoi prépare-t-on le houmous ?", "o": ["Des lentilles", "Des pois chiches", "Des haricots blancs", "Des fèves"], "b": 1, "d": 0},
+{"t": "De quelle ville la bouillabaisse est-elle la spécialité ?", "o": ["Lyon", "Strasbourg", "Marseille", "Bordeaux"], "b": 2, "d": 0},
+{"t": "Quel fromage met-on dans le tiramisu ?", "o": ["La ricotta", "Le parmesan", "La mozzarella", "Le mascarpone"], "b": 3, "d": 0},
+{"t": "De quel pays vient le kimchi ?", "o": ["La Corée", "La Thaïlande", "Le Japon", "Le Vietnam"], "b": 0, "d": 0},
+{"t": "À partir de quelle céréale fait-on le saké ?", "o": ["L’orge", "Le maïs", "Le riz", "Le blé"], "b": 2, "d": 0},
+{"t": "Quelle pâte utilise-t-on pour les éclairs ?", "o": ["La pâte brisée", "La pâte feuilletée", "La pâte sablée", "La pâte à choux"], "b": 3, "d": 0},
+{"t": "Avec quelle graine fabrique-t-on le tahini ?", "o": ["Le lin", "Le pavot", "Le tournesol", "Le sésame"], "b": 3, "d": 1},
+{"t": "Quelle herbe parfume la sauce béarnaise ?", "o": ["L’estragon", "La coriandre", "La menthe", "Le basilic"], "b": 0, "d": 1},
+{"t": "De quel pays vient le phở ?", "o": ["La Thaïlande", "La Chine", "Le Vietnam", "Le Japon"], "b": 2, "d": 1},
+{"t": "Comment appelle-t-on des légumes taillés en tout petits dés ?", "o": ["Une chiffonnade", "Une brunoise", "Une paysanne", "Une julienne"], "b": 1, "d": 1},
+{"t": "Quelle échelle mesure la force des piments ?", "o": ["Mohs", "Beaufort", "Richter", "Scoville"], "b": 3, "d": 1},
+{"t": "Quel légume est à la base du baba ganoush ?", "o": ["La courgette", "Le chou-fleur", "L’aubergine", "Le poivron"], "b": 2, "d": 1},
+{"t": "De quelle ville la pizza margherita est-elle originaire ?", "o": ["Naples", "Palerme", "Milan", "Rome"], "b": 0, "d": 1},
+{"t": "Quel fromage à griller vient de Chypre ?", "o": ["Le manchego", "Le halloumi", "La feta", "La burrata"], "b": 1, "d": 1},
+{"t": "Quel alcool entre dans la recette du mojito ?", "o": ["La tequila", "Le gin", "Le rhum", "La vodka"], "b": 2, "d": 1},
+{"t": "De quel type de plante vient la vanille ?", "o": ["Une orchidée", "Une fougère", "Un palmier", "Un cactus"], "b": 0, "d": 1}]},
+{"id":"t9","nom":"Noël et fêtes","q":[
+{"t": "Combien de rennes tirent le traîneau du père Noël, avec Rudolphe ?", "o": ["6", "8", "9", "12"], "b": 2, "d": 0},
+{"t": "De quelle couleur est le nez de Rudolphe ?", "o": ["Rouge", "Doré", "Bleu", "Noir"], "b": 0, "d": 0},
+{"t": "Quel pays offre chaque année un sapin à Londres pour Trafalgar Square ?", "o": ["Le Canada", "La Norvège", "La Suède", "La Finlande"], "b": 1, "d": 0},
+{"t": "À quelle date tombe traditionnellement l’Épiphanie ?", "o": ["Le 2 février", "Le 1er janvier", "Le 6 janvier", "Le 25 décembre"], "b": 2, "d": 0},
+{"t": "Que cache-t-on dans la galette des rois ?", "o": ["Une bougie", "Une bague", "Une noisette", "Une fève"], "b": 3, "d": 0},
+{"t": "Quelle ville accueille le marché de Noël « Christkindelsmärik » ?", "o": ["Strasbourg", "Reims", "Lyon", "Lille"], "b": 0, "d": 0},
+{"t": "Quel ballet de Tchaïkovski commence un soir de Noël ?", "o": ["Le Lac des cygnes", "Casse-Noisette", "Roméo et Juliette", "La Belle au bois dormant"], "b": 1, "d": 0},
+{"t": "Comment s’appelle l’enfant oublié dans « Maman, j’ai raté l’avion » ?", "o": ["Marv", "Harry", "Buzz", "Kevin"], "b": 3, "d": 0},
+{"t": "Dans quelle ville de Finlande se trouve le village du père Noël ?", "o": ["Tampere", "Turku", "Rovaniemi", "Helsinki"], "b": 2, "d": 0},
+{"t": "À quelle date fête-t-on la Saint-Sylvestre ?", "o": ["Le 1er janvier", "Le 6 décembre", "Le 31 décembre", "Le 24 décembre"], "b": 2, "d": 0},
+{"t": "Qui a écrit « Un chant de Noël » ?", "o": ["Mark Twain", "Charles Dickens", "Lewis Carroll", "Oscar Wilde"], "b": 1, "d": 1},
+{"t": "Quelle sorcière apporte des cadeaux aux enfants en Italie ?", "o": ["La Befana", "Baba Yaga", "Morgane", "Carabosse"], "b": 0, "d": 1},
+{"t": "De quel pays vient le chant « Douce nuit » ?", "o": ["L’Angleterre", "La Suède", "La France", "L’Autriche"], "b": 3, "d": 1},
+{"t": "Combien de branches a le chandelier de Hanoucca ?", "o": ["7", "8", "9", "12"], "b": 2, "d": 1},
+{"t": "De quel pays le poinsettia, la fleur de Noël, est-il originaire ?", "o": ["L’Espagne", "L’Indonésie", "Le Mexique", "L’Inde"], "b": 2, "d": 1},
+{"t": "À quelle date fête-t-on la Sainte-Lucie ?", "o": ["Le 26 décembre", "Le 21 décembre", "Le 6 décembre", "Le 13 décembre"], "b": 3, "d": 1},
+{"t": "Combien de desserts sert-on traditionnellement à Noël en Provence ?", "o": ["7", "10", "12", "13"], "b": 3, "d": 1},
+{"t": "Quel plat est devenu une tradition de Noël au Japon ?", "o": ["Les ramens", "Les sushis", "Le poulet frit", "Le curry"], "b": 2, "d": 1},
+{"t": "Quel chanteur a fait de « White Christmas » un succès en 1942 ?", "o": ["Bing Crosby", "Dean Martin", "Frank Sinatra", "Elvis Presley"], "b": 0, "d": 1},
+{"t": "Lequel est l’un des Rois mages ?", "o": ["Hérode", "Melchior", "Barnabé", "Nicodème"], "b": 1, "d": 1}]},
+{"id":"t10","nom":"Animaux","q":[
+{"t": "Comment s’appelle le petit de la jument ?", "o": ["Le veau", "Le faon", "Le poulain", "L’agneau"], "b": 2, "d": 0},
+{"t": "Lequel de ces oiseaux ne vole pas ?", "o": ["La mouette", "Le manchot", "Le flamant rose", "Le pélican"], "b": 1, "d": 0},
+{"t": "Quel animal est le symbole du WWF ?", "o": ["L’éléphant", "Le tigre", "Le koala", "Le panda géant"], "b": 3, "d": 0},
+{"t": "Que mange surtout le koala ?", "o": ["Des feuilles d’eucalyptus", "Du bambou", "Des insectes", "Du poisson"], "b": 0, "d": 0},
+{"t": "En quoi se transforme une chenille ?", "o": ["En abeille", "En papillon", "En libellule", "En coccinelle"], "b": 1, "d": 0},
+{"t": "Quel est l’animal terrestre le plus haut ?", "o": ["L’éléphant", "Le chameau", "L’autruche", "La girafe"], "b": 3, "d": 0},
+{"t": "Comment s’appelle la femelle du cerf ?", "o": ["La chevrette", "La laie", "La biche", "La brebis"], "b": 2, "d": 0},
+{"t": "Combien de bosses a un dromadaire ?", "o": ["1", "2", "3", "4"], "b": 0, "d": 0},
+{"t": "Quel reptile est célèbre pour changer de couleur ?", "o": ["Le caméléon", "Le crocodile", "L’iguane", "La tortue"], "b": 0, "d": 0},
+{"t": "Dans quel pays vivent les kangourous à l’état sauvage ?", "o": ["L’Inde", "L’Argentine", "L’Afrique du Sud", "L’Australie"], "b": 3, "d": 0},
+{"t": "Que fait l’éléphant quand il crie ?", "o": ["Il brame", "Il blatère", "Il barrit", "Il feule"], "b": 2, "d": 1},
+{"t": "Combien de temps environ dure la gestation d’une éléphante ?", "o": ["9 mois", "12 mois", "16 mois", "22 mois"], "b": 3, "d": 1},
+{"t": "Chez quel animal est-ce le mâle qui porte les petits ?", "o": ["L’hippocampe", "Le dauphin", "La pieuvre", "Le saumon"], "b": 0, "d": 1},
+{"t": "Quel est le plus grand poisson du monde ?", "o": ["Le grand requin blanc", "Le requin-baleine", "L’espadon", "La raie manta"], "b": 1, "d": 1},
+{"t": "Combien de compartiments a l’estomac d’une vache ?", "o": ["2", "3", "4", "6"], "b": 2, "d": 1},
+{"t": "Quel oiseau est le plus rapide en piqué ?", "o": ["Le condor", "Le faucon pèlerin", "Le martinet noir", "L’aigle royal"], "b": 1, "d": 1},
+{"t": "Comment s’appelle le petit du sanglier ?", "o": ["Le levraut", "Le faon", "Le louveteau", "Le marcassin"], "b": 3, "d": 1},
+{"t": "À quelle famille appartient le plus petit oiseau du monde ?", "o": ["Les hirondelles", "Les mésanges", "Les colibris", "Les moineaux"], "b": 2, "d": 1},
+{"t": "Quel mammifère pond des œufs ?", "o": ["L’ornithorynque", "Le tatou", "Le koala", "Le wombat"], "b": 0, "d": 1},
+{"t": "Combien d’yeux a une abeille ?", "o": ["2", "4", "5", "8"], "b": 2, "d": 1}]},
+{"id":"t11","nom":"Livres et BD","q":[
+{"t": "Qui a écrit « Harry Potter » ?", "o": ["Suzanne Collins", "J. R. R. Tolkien", "J. K. Rowling", "Philip Pullman"], "b": 2, "d": 0},
+{"t": "Comment s’appelle le chien de Tintin ?", "o": ["Bill", "Rantanplan", "Idéfix", "Milou"], "b": 3, "d": 0},
+{"t": "Qui a écrit « Les Misérables » ?", "o": ["Victor Hugo", "Honoré de Balzac", "Émile Zola", "Alexandre Dumas"], "b": 0, "d": 0},
+{"t": "Comment s’appelle le druide du village d’Astérix ?", "o": ["Agecanonix", "Panoramix", "Abraracourcix", "Assurancetourix"], "b": 1, "d": 0},
+{"t": "Qui a écrit « Le Petit Prince » ?", "o": ["Marcel Pagnol", "Jules Verne", "Albert Camus", "Antoine de Saint-Exupéry"], "b": 3, "d": 0},
+{"t": "Quel détective habite au 221B Baker Street ?", "o": ["Sherlock Holmes", "Arsène Lupin", "Hercule Poirot", "Maigret"], "b": 0, "d": 0},
+{"t": "Quel cow-boy tire plus vite que son ombre ?", "o": ["Blueberry", "Lucky Luke", "Zorro", "Buffalo Bill"], "b": 1, "d": 0},
+{"t": "Qui a écrit la fable « Le Corbeau et le Renard » en vers français ?", "o": ["Molière", "Charles Perrault", "Jean de La Fontaine", "Racine"], "b": 2, "d": 0},
+{"t": "Qui a écrit « Roméo et Juliette » ?", "o": ["Goethe", "Molière", "William Shakespeare", "Cervantès"], "b": 2, "d": 0},
+{"t": "Quel héros de manga porte un chapeau de paille ?", "o": ["Goku", "Naruto", "Ichigo", "Luffy"], "b": 3, "d": 0},
+{"t": "Qui a écrit « L’Étranger » ?", "o": ["Jean-Paul Sartre", "Albert Camus", "André Gide", "André Malraux"], "b": 1, "d": 1},
+{"t": "Quel est le vrai nom de Molière ?", "o": ["Jean-Baptiste Poquelin", "Charles-Louis de Secondat", "François-Marie Arouet", "Henri Beyle"], "b": 0, "d": 1},
+{"t": "Qui a écrit « Madame Bovary » ?", "o": ["Gustave Flaubert", "Émile Zola", "Guy de Maupassant", "Stendhal"], "b": 0, "d": 1},
+{"t": "Qui a écrit « 1984 » ?", "o": ["Aldous Huxley", "H. G. Wells", "Ray Bradbury", "George Orwell"], "b": 3, "d": 1},
+{"t": "Qui a créé Corto Maltese ?", "o": ["Enki Bilal", "Milo Manara", "Hugo Pratt", "Moebius"], "b": 2, "d": 1},
+{"t": "Combien de tomes compte « À la recherche du temps perdu » ?", "o": ["5", "7", "9", "12"], "b": 1, "d": 1},
+{"t": "Quel capitaine commande le Nautilus ?", "o": ["Crochet", "Nemo", "Achab", "Haddock"], "b": 1, "d": 1},
+{"t": "Qui a écrit « Crime et Châtiment » ?", "o": ["Gogol", "Dostoïevski", "Tolstoï", "Tchekhov"], "b": 1, "d": 1},
+{"t": "Qui a créé Gaston Lagaffe ?", "o": ["Franquin", "Peyo", "Roba", "Morris"], "b": 0, "d": 1},
+{"t": "Qui dessine « One Piece » ?", "o": ["Naoki Urasawa", "Masashi Kishimoto", "Eiichirō Oda", "Akira Toriyama"], "b": 2, "d": 1}]},
+{"id":"t12","nom":"Internet et technologie","q":[
+{"t": "Qui a cofondé Microsoft ?", "o": ["Steve Jobs", "Jeff Bezos", "Mark Zuckerberg", "Bill Gates"], "b": 3, "d": 0},
+{"t": "Quelle entreprise fabrique l’iPhone ?", "o": ["Samsung", "Google", "Apple", "Sony"], "b": 2, "d": 0},
+{"t": "Comment s’appelle le signe @ ?", "o": ["Le dièse", "L’arobase", "Le tilde", "L’esperluette"], "b": 1, "d": 0},
+{"t": "Combien de bits y a-t-il dans un octet ?", "o": ["4", "8", "10", "16"], "b": 1, "d": 0},
+{"t": "Sous Windows, quel raccourci sert à copier ?", "o": ["Ctrl + C", "Ctrl + V", "Ctrl + Z", "Ctrl + X"], "b": 0, "d": 0},
+{"t": "À quelle entreprise appartient YouTube ?", "o": ["Google", "Amazon", "Microsoft", "Meta"], "b": 0, "d": 0},
+{"t": "Que veut dire « www » ?", "o": ["Wide Web World", "World Wide Web", "World Web Window", "Web Without Wires"], "b": 1, "d": 0},
+{"t": "Quelle encyclopédie en ligne est écrite par ses lecteurs ?", "o": ["Universalis", "Encarta", "Britannica", "Wikipédia"], "b": 3, "d": 0},
+{"t": "Quel est le nouveau nom de Twitter depuis 2023 ?", "o": ["Threads", "Mastodon", "X", "Bluesky"], "b": 2, "d": 0},
+{"t": "Quel appareil relie la maison à internet ?", "o": ["L’imprimante", "Le scanner", "La webcam", "La box"], "b": 3, "d": 0},
+{"t": "Qui a inventé le World Wide Web ?", "o": ["Linus Torvalds", "Larry Page", "Tim Berners-Lee", "Vint Cerf"], "b": 2, "d": 1},
+{"t": "En quelle année le premier iPhone est-il sorti ?", "o": ["2005", "2007", "2009", "2010"], "b": 1, "d": 1},
+{"t": "Qui a créé le noyau Linux ?", "o": ["Richard Stallman", "Linus Torvalds", "Ken Thompson", "Dennis Ritchie"], "b": 1, "d": 1},
+{"t": "Quel port utilise HTTPS par défaut ?", "o": ["22", "80", "443", "8080"], "b": 2, "d": 1},
+{"t": "Que veut dire HTML ?", "o": ["HyperText Markup Language", "Home Tool Markup Language", "HighText Machine Language", "HyperTool Multi Language"], "b": 0, "d": 1},
+{"t": "Que vaut FF en hexadécimal, une fois converti en décimal ?", "o": ["128", "255", "256", "512"], "b": 1, "d": 1},
+{"t": "Quelle machine allemande Alan Turing a-t-il aidé à déchiffrer ?", "o": ["ENIAC", "Enigma", "Univac", "Colossus"], "b": 1, "d": 1},
+{"t": "Quel réseau est l’ancêtre d’internet ?", "o": ["Ethernet", "Minitel", "Bluetooth", "Arpanet"], "b": 3, "d": 1},
+{"t": "Quel langage Guido van Rossum a-t-il créé ?", "o": ["PHP", "Ruby", "Python", "Java"], "b": 2, "d": 1},
+{"t": "Qui est considérée comme la première programmeuse de l’histoire ?", "o": ["Ada Lovelace", "Hedy Lamarr", "Grace Hopper", "Margaret Hamilton"], "b": 0, "d": 1}]},
+{"id":"t13","nom":"Dessins animés","q":[
+{"t": "Quel poisson-clown son père cherche-t-il dans tout l’océan ?", "o": ["Polochon", "Marin", "Nemo", "Dory"], "b": 2, "d": 0},
+{"t": "Comment s’appelle la Reine des neiges ?", "o": ["Ariel", "Anna", "Raiponce", "Elsa"], "b": 3, "d": 0},
+{"t": "Comment s’appelle le père de Simba ?", "o": ["Mufasa", "Scar", "Timon", "Rafiki"], "b": 0, "d": 0},
+{"t": "Quel ogre vert vit dans un marais ?", "o": ["Hulk", "Shrek", "Bob Razowski", "Le Grinch"], "b": 1, "d": 0},
+{"t": "Quelle famille à la peau jaune habite Springfield ?", "o": ["Les Smith", "Les Griffin", "Les Simpson", "Les Pierrafeu"], "b": 2, "d": 0},
+{"t": "Comment s’appelle le cow-boy de « Toy Story » ?", "o": ["Woody", "Zigzag", "Rex", "Buzz"], "b": 0, "d": 0},
+{"t": "Dans quoi habite Bob l’éponge ?", "o": ["Une épave", "Un ananas", "Un rocher", "Un coquillage"], "b": 1, "d": 0},
+{"t": "De quelle couleur sont les Schtroumpfs ?", "o": ["Verts", "Rouges", "Jaunes", "Bleus"], "b": 3, "d": 0},
+{"t": "Comment s’appelle le rat cuisinier de « Ratatouille » ?", "o": ["Gusteau", "Basil", "Linguini", "Rémy"], "b": 3, "d": 0},
+{"t": "Quel chien résout des mystères avec Sammy ?", "o": ["Scooby-Doo", "Dingo", "Droopy", "Pluto"], "b": 0, "d": 0},
+{"t": "Quel est le premier long métrage d’animation de Disney ?", "o": ["Fantasia", "Blanche-Neige et les Sept Nains", "Pinocchio", "Bambi"], "b": 1, "d": 1},
+{"t": "Qui a réalisé « Le Voyage de Chihiro » ?", "o": ["Mamoru Hosoda", "Isao Takahata", "Hayao Miyazaki", "Satoshi Kon"], "b": 2, "d": 1},
+{"t": "Quel est le premier long métrage de Pixar ?", "o": ["Monstres et Cie", "Cars", "1001 pattes", "Toy Story"], "b": 3, "d": 1},
+{"t": "Dans quel État américain se trouve South Park ?", "o": ["Le Nevada", "L’Utah", "Le Colorado", "Le Texas"], "b": 2, "d": 1},
+{"t": "Qui a réalisé « Kirikou et la Sorcière » ?", "o": ["Sylvain Chomet", "Michel Ocelot", "Jean-François Laguionie", "René Laloux"], "b": 1, "d": 1},
+{"t": "Comment s’appelle le patron du bar préféré d’Homer Simpson ?", "o": ["Moe", "Lenny", "Apu", "Barney"], "b": 0, "d": 1},
+{"t": "Quel est le nom saiyan de Son Goku ?", "o": ["Vegeta", "Broly", "Raditz", "Kakarot"], "b": 3, "d": 1},
+{"t": "Comment s’appelle le caméléon de Raiponce ?", "o": ["Pascal", "Pabbie", "Maximus", "Flynn"], "b": 0, "d": 1},
+{"t": "Comment s’appelle le vaisseau des humains dans « Wall-E » ?", "o": ["Le Nostromo", "L’Enterprise", "L’Axiom", "Le Nautilus"], "b": 2, "d": 1},
+{"t": "En quelle année « Le Roi lion » de Disney est-il sorti au cinéma ?", "o": ["1989", "1991", "1994", "1998"], "b": 2, "d": 1}]},
+{"id":"t14","nom":"Mythologie","q":[
+{"t": "Qui est le roi des dieux grecs ?", "o": ["Apollon", "Zeus", "Arès", "Hadès"], "b": 1, "d": 0},
+{"t": "Qui est le dieu grec de la mer ?", "o": ["Poséidon", "Dionysos", "Hermès", "Héphaïstos"], "b": 0, "d": 0},
+{"t": "Quel dieu nordique manie un marteau ?", "o": ["Odin", "Freyr", "Thor", "Loki"], "b": 2, "d": 0},
+{"t": "Qui a des serpents à la place des cheveux ?", "o": ["Circé", "Athéna", "Pandore", "Méduse"], "b": 3, "d": 0},
+{"t": "Quel était le point faible d’Achille ?", "o": ["Le genou", "L’épaule", "Le talon", "L’œil"], "b": 2, "d": 0},
+{"t": "Quel dieu égyptien a une tête de chacal ?", "o": ["Thot", "Anubis", "Horus", "Râ"], "b": 1, "d": 0},
+{"t": "Comment s’appelle le cheval ailé ?", "o": ["Pégase", "Bucéphale", "Cerbère", "Rossinante"], "b": 0, "d": 0},
+{"t": "Qui est la déesse grecque de l’amour ?", "o": ["Artémis", "Héra", "Déméter", "Aphrodite"], "b": 3, "d": 0},
+{"t": "Quel monstre vivait dans le labyrinthe de Crète ?", "o": ["Le Cyclope", "L’Hydre", "Le Minotaure", "Le Sphinx"], "b": 2, "d": 0},
+{"t": "Combien de travaux Hercule a-t-il accomplis ?", "o": ["7", "10", "12", "15"], "b": 2, "d": 0},
+{"t": "Quel est le nom romain d’Hermès ?", "o": ["Mercure", "Mars", "Vulcain", "Bacchus"], "b": 0, "d": 1},
+{"t": "Qui fait passer le fleuve des Enfers aux morts ?", "o": ["Minos", "Charon", "Cerbère", "Thanatos"], "b": 1, "d": 1},
+{"t": "Qui est l’épouse d’Ulysse ?", "o": ["Nausicaa", "Hélène", "Calypso", "Pénélope"], "b": 3, "d": 1},
+{"t": "Combien de pattes a Sleipnir, le cheval d’Odin ?", "o": ["4", "6", "8", "12"], "b": 2, "d": 1},
+{"t": "Qui est l’époux d’Isis ?", "o": ["Seth", "Anubis", "Horus", "Osiris"], "b": 3, "d": 1},
+{"t": "Quel loup géant est le fils de Loki ?", "o": ["Fenrir", "Ratatosk", "Jörmungand", "Nidhögg"], "b": 0, "d": 1},
+{"t": "Qui a donné à Thésée le fil pour sortir du labyrinthe ?", "o": ["Électre", "Médée", "Ariane", "Phèdre"], "b": 2, "d": 1},
+{"t": "Qui est la mère d’Achille ?", "o": ["Léda", "Thétis", "Gaïa", "Niobé"], "b": 1, "d": 1},
+{"t": "Comment s’appelle la fin du monde nordique ?", "o": ["Le Valhalla", "Yggdrasil", "Le Bifröst", "Le Ragnarök"], "b": 3, "d": 1},
+{"t": "Qui a volé le feu aux dieux pour le donner aux hommes ?", "o": ["Sisyphe", "Prométhée", "Icare", "Tantale"], "b": 1, "d": 1}]},
+{"id":"t15","nom":"Années 80, 90 et 2000","q":[
+{"t": "Quel casse-tête coloré a fait fureur dans les années 80 ?", "o": ["Le Rubik’s Cube", "Le Tangram", "Le Taquin", "Le Sudoku"], "b": 0, "d": 0},
+{"t": "Quel animal virtuel sur porte-clés fallait-il nourrir ?", "o": ["La Polly Pocket", "Le Tamagotchi", "Le Pokédex", "Le Furby"], "b": 1, "d": 0},
+{"t": "Quel lecteur de cassettes portable Sony a-t-il rendu célèbre ?", "o": ["L’iPod", "Le Discman", "Le Walkman", "Le Minitel"], "b": 2, "d": 0},
+{"t": "Quel groupe chantait « Wannabe » ?", "o": ["Les Pussycat Dolls", "All Saints", "Destiny’s Child", "Les Spice Girls"], "b": 3, "d": 0},
+{"t": "Quelle marque de téléphones a rendu célèbre le jeu « Snake » ?", "o": ["Motorola", "Nokia", "Ericsson", "Alcatel"], "b": 1, "d": 0},
+{"t": "Dans quelle ville se passe la série « Friends » ?", "o": ["Boston", "Los Angeles", "Chicago", "New York"], "b": 3, "d": 0},
+{"t": "Quelle monnaie l’euro a-t-il remplacée en France ?", "o": ["Le franc", "La livre", "L’écu", "Le mark"], "b": 0, "d": 0},
+{"t": "Quel terminal français servait à chatter et réserver avant internet ?", "o": ["Le Tam-Tam", "Le Bi-Bop", "Le Minitel", "Le télex"], "b": 2, "d": 0},
+{"t": "De quelle couleur sont les maillots des sauveteurs d’« Alerte à Malibu » ?", "o": ["Jaunes", "Rouges", "Bleus", "Verts"], "b": 1, "d": 0},
+{"t": "Quelle console portable Nintendo a-t-il lancée en 1989 ?", "o": ["La Game Gear", "La Lynx", "La Game Boy", "La PSP"], "b": 2, "d": 0},
+{"t": "En quelle année les pièces et billets en euros sont-ils arrivés ?", "o": ["1999", "2000", "2002", "2004"], "b": 2, "d": 1},
+{"t": "En quelle année la chaîne MTV a-t-elle été lancée ?", "o": ["1977", "1981", "1985", "1989"], "b": 1, "d": 1},
+{"t": "Quel groupe chante « The Final Countdown » ?", "o": ["Toto", "Scorpions", "Bon Jovi", "Europe"], "b": 3, "d": 1},
+{"t": "Qui chante « Voyage, voyage » ?", "o": ["Desireless", "Jeanne Mas", "Mylène Farmer", "Lio"], "b": 0, "d": 1},
+{"t": "En quelle année l’URSS a-t-elle été dissoute ?", "o": ["1987", "1989", "1991", "1993"], "b": 2, "d": 1},
+{"t": "Sur quelle chaîne passait le « Club Dorothée » ?", "o": ["Antenne 2", "La Cinq", "FR3", "TF1"], "b": 3, "d": 1},
+{"t": "Quel groupe chante « Smalltown Boy » ?", "o": ["Bronski Beat", "Pet Shop Boys", "Depeche Mode", "Erasure"], "b": 0, "d": 1},
+{"t": "En quelle année Facebook a-t-il été lancé ?", "o": ["2001", "2004", "2006", "2008"], "b": 1, "d": 1},
+{"t": "Comment s’appelait la brebis clonée née en 1996 ?", "o": ["Polly", "Dolly", "Molly", "Daisy"], "b": 1, "d": 1},
+{"t": "Dans quel café se retrouvent les héros de « Friends » ?", "o": ["Le Monk’s", "Le Peach Pit", "Le Central Perk", "Le MacLaren’s"], "b": 2, "d": 1}]},
+{"id":"t16","nom":"Marques et logos","q":[
+{"t": "Quelle marque a une virgule pour logo ?", "o": ["Reebok", "Nike", "Adidas", "Puma"], "b": 1, "d": 0},
+{"t": "Quelle marque a un crocodile vert pour logo ?", "o": ["Le Coq Sportif", "Fila", "Ralph Lauren", "Lacoste"], "b": 3, "d": 0},
+{"t": "De quel pays vient Ikea ?", "o": ["La Suède", "Le Danemark", "La Finlande", "La Norvège"], "b": 0, "d": 0},
+{"t": "Quelle marque de voitures a quatre anneaux pour logo ?", "o": ["Opel", "BMW", "Audi", "Toyota"], "b": 2, "d": 0},
+{"t": "Comment s’appelle le bonhomme de Michelin ?", "o": ["Monsieur Propre", "Cétautomatix", "Le Géant Vert", "Bibendum"], "b": 3, "d": 0},
+{"t": "Quelle enseigne a deux arches dorées pour logo ?", "o": ["Quick", "Burger King", "McDonald’s", "KFC"], "b": 2, "d": 0},
+{"t": "Quelle marque italienne a un cheval cabré pour logo ?", "o": ["Ferrari", "Maserati", "Lamborghini", "Fiat"], "b": 0, "d": 0},
+{"t": "De quel pays vient Lego ?", "o": ["La Suède", "Le Danemark", "L’Allemagne", "Les Pays-Bas"], "b": 1, "d": 0},
+{"t": "Quelle marque de voitures a un lion pour logo ?", "o": ["Dacia", "Citroën", "Renault", "Peugeot"], "b": 3, "d": 0},
+{"t": "Quelle marque est connue pour ses chaussures à semelles rouges ?", "o": ["Prada", "Louboutin", "Gucci", "Jimmy Choo"], "b": 1, "d": 0},
+{"t": "Dans quel pays Samsung a-t-il été fondé ?", "o": ["La Corée du Sud", "La Chine", "Taïwan", "Le Japon"], "b": 0, "d": 1},
+{"t": "De quel pays vient Nokia ?", "o": ["Le Japon", "La Norvège", "La Finlande", "La Suède"], "b": 2, "d": 1},
+{"t": "Dans quel pays se trouve le siège de Red Bull ?", "o": ["Les États-Unis", "L’Allemagne", "L’Autriche", "La Suisse"], "b": 2, "d": 1},
+{"t": "Comment s’appelait Nike à ses débuts ?", "o": ["Blue Ribbon Sports", "Oregon Shoes", "Swoosh", "Victory Sports"], "b": 0, "d": 1},
+{"t": "Quelle marque a été fondée par le frère du créateur d’Adidas ?", "o": ["Reebok", "Puma", "Asics", "Fila"], "b": 1, "d": 1},
+{"t": "Quel animal figure sur le logo de Lamborghini ?", "o": ["Un bélier", "Un lion", "Un cheval", "Un taureau"], "b": 3, "d": 1},
+{"t": "Quelle créature figure sur le logo de Starbucks ?", "o": ["Une licorne", "Une sirène", "Une fée", "Un dragon"], "b": 1, "d": 1},
+{"t": "Que veut dire « Volkswagen » ?", "o": ["Voiture du futur", "Voiture de ville", "Voiture du peuple", "Voiture rapide"], "b": 2, "d": 1},
+{"t": "Dans quelle ville se trouve le siège de Michelin ?", "o": ["Clermont-Ferrand", "Toulouse", "Saint-Étienne", "Lyon"], "b": 0, "d": 1},
+{"t": "Quelle marque de montres a une couronne pour logo ?", "o": ["Tissot", "Omega", "Swatch", "Rolex"], "b": 3, "d": 1}]},
+{"id":"t17","nom":"Expressions françaises","q":[
+{"t": "Que fait-on quand on « pose un lapin » ?", "o": ["On s’endort", "On ne vient pas à un rendez-vous", "On dit un mensonge", "On fait un cadeau"], "b": 1, "d": 0},
+{"t": "Complétez : « Il pleut des… »", "o": ["cailloux", "grenouilles", "cordes", "clous"], "b": 2, "d": 0},
+{"t": "Que veut dire « avoir un chat dans la gorge » ?", "o": ["Avoir faim", "Être timide", "Mentir", "Être enroué"], "b": 3, "d": 0},
+{"t": "Complétez : « Donner sa langue au… »", "o": ["chat", "loup", "perroquet", "chien"], "b": 0, "d": 0},
+{"t": "Complétez : « Tomber dans les… »", "o": ["poires", "pommes", "choux", "cerises"], "b": 1, "d": 0},
+{"t": "Complétez : « Quand les poules auront des… »", "o": ["bras", "lunettes", "dents", "cornes"], "b": 2, "d": 0},
+{"t": "Que veut dire « avoir un poil dans la main » ?", "o": ["Être en colère", "Être généreux", "Être maladroit", "Être paresseux"], "b": 3, "d": 0},
+{"t": "Complétez : « Mettre les pieds dans le… »", "o": ["plat", "sable", "trou", "seau"], "b": 0, "d": 0},
+{"t": "Complétez : « L’habit ne fait pas le… »", "o": ["prêtre", "moine", "soldat", "roi"], "b": 1, "d": 0},
+{"t": "Que veut dire « avoir le cafard » ?", "o": ["Avoir peur", "Être affamé", "Être déprimé", "Être sale"], "b": 2, "d": 0},
+{"t": "Que veut dire « peigner la girafe » ?", "o": ["Faire un travail inutile", "Viser trop haut", "Perdre patience", "Se vanter"], "b": 0, "d": 1},
+{"t": "Que veut dire « tirer le diable par la queue » ?", "o": ["Prendre des risques", "Dire du mal", "Avoir de la chance", "Manquer d’argent"], "b": 3, "d": 1},
+{"t": "Que veut dire « bayer aux corneilles » ?", "o": ["Se plaindre", "Rêvasser, le nez en l’air", "Partir en voyage", "Crier très fort"], "b": 1, "d": 1},
+{"t": "Qu’est-ce qui peut « battre la chamade » ?", "o": ["Le cœur", "L’horloge", "Le tapis", "La pluie"], "b": 0, "d": 1},
+{"t": "Que veut dire « être sur la sellette » ?", "o": ["Être bien assis", "Être en tête", "Être mis en cause", "Être en retard"], "b": 2, "d": 1},
+{"t": "Que veut dire « avoir maille à partir avec quelqu’un » ?", "o": ["Lui ressembler", "Voyager avec lui", "Partager un secret", "Être en conflit avec lui"], "b": 3, "d": 1},
+{"t": "Complétez : « Sabler le… »", "o": ["champagne", "repas", "chemin", "fromage"], "b": 0, "d": 1},
+{"t": "Qu’est-ce qu’un « violon d’Ingres » ?", "o": ["Un mensonge", "Un chagrin", "Un objet volé", "Un passe-temps"], "b": 3, "d": 1},
+{"t": "Que voulait dire « faire long feu » à l’origine ?", "o": ["Se réchauffer", "Échouer", "Se mettre en colère", "Durer longtemps"], "b": 1, "d": 1},
+{"t": "Que veut dire « être Gros-Jean comme devant » ?", "o": ["Arriver premier", "Être très riche", "Se retrouver déçu, sans rien", "Avoir trop mangé"], "b": 2, "d": 1}]},
+{"id":"t18","nom":"Espace","q":[
+{"t": "Quelle planète est surnommée la planète rouge ?", "o": ["Saturne", "Mars", "Vénus", "Jupiter"], "b": 1, "d": 0},
+{"t": "Combien de planètes compte le système solaire ?", "o": ["7", "8", "9", "10"], "b": 1, "d": 0},
+{"t": "Quelle étoile est la plus proche de la Terre ?", "o": ["Proxima du Centaure", "L’étoile Polaire", "Sirius", "Le Soleil"], "b": 3, "d": 0},
+{"t": "Qui a été le premier homme à marcher sur la Lune ?", "o": ["Neil Armstrong", "Youri Gagarine", "Michael Collins", "Buzz Aldrin"], "b": 0, "d": 0},
+{"t": "Quel est le satellite naturel de la Terre ?", "o": ["Europe", "Phobos", "La Lune", "Titan"], "b": 2, "d": 0},
+{"t": "Quelle planète est célèbre pour ses grands anneaux ?", "o": ["Vénus", "Mars", "Mercure", "Saturne"], "b": 3, "d": 0},
+{"t": "Comment s’appelle notre galaxie ?", "o": ["La Voie lactée", "Andromède", "Le Tourbillon", "Le Sombrero"], "b": 0, "d": 0},
+{"t": "Comment s’appelle l’agence spatiale américaine ?", "o": ["Le CNES", "La NASA", "L’ESA", "Roscosmos"], "b": 1, "d": 0},
+{"t": "Quel astronaute français a commandé la Station spatiale en 2021 ?", "o": ["Patrick Baudry", "Jean-Loup Chrétien", "Thomas Pesquet", "Michel Tognini"], "b": 2, "d": 0},
+{"t": "Quel astre n’est plus considéré comme une planète depuis 2006 ?", "o": ["Uranus", "Mercure", "Neptune", "Pluton"], "b": 3, "d": 0},
+{"t": "En quelle année un humain est-il allé dans l’espace pour la première fois ?", "o": ["1957", "1961", "1965", "1969"], "b": 1, "d": 1},
+{"t": "Quel a été le premier satellite artificiel ?", "o": ["Vostok 1", "Explorer 1", "Spoutnik 1", "Telstar 1"], "b": 2, "d": 1},
+{"t": "Combien de temps environ met la lumière du Soleil pour nous atteindre ?", "o": ["2 minutes", "8 minutes", "30 minutes", "60 minutes"], "b": 1, "d": 1},
+{"t": "Quelle est la planète la plus chaude du système solaire ?", "o": ["Jupiter", "Vénus", "Mercure", "Mars"], "b": 1, "d": 1},
+{"t": "Sur quelle planète se trouve le volcan Olympus Mons ?", "o": ["Mars", "Vénus", "Mercure", "La Terre"], "b": 0, "d": 1},
+{"t": "Qui a été la première femme dans l’espace ?", "o": ["Sally Ride", "Valentina Terechkova", "Claudie Haigneré", "Svetlana Savitskaïa"], "b": 1, "d": 1},
+{"t": "Quel télescope spatial a été lancé en décembre 2021 ?", "o": ["Kepler", "Hubble", "Spitzer", "James-Webb"], "b": 3, "d": 1},
+{"t": "D’où décollent les fusées Ariane ?", "o": ["De Kourou", "De Cap Canaveral", "De Toulouse", "De Baïkonour"], "b": 0, "d": 1},
+{"t": "Sur quelle planète se trouve la Grande Tache rouge ?", "o": ["Mars", "Neptune", "Jupiter", "Saturne"], "b": 2, "d": 1},
+{"t": "Combien de lunes a la planète Mars ?", "o": ["0", "1", "2", "4"], "b": 2, "d": 1}]},
+{"id":"t19","nom":"Monuments du monde","q":[
+{"t": "Dans quelle ville se trouve le Colisée ?", "o": ["Istanbul", "Athènes", "Naples", "Rome"], "b": 3, "d": 0},
+{"t": "Dans quel pays se trouve le Taj Mahal ?", "o": ["La Thaïlande", "L’Inde", "Le Pakistan", "L’Iran"], "b": 1, "d": 0},
+{"t": "Dans quelle ville se trouve la statue de la Liberté la plus célèbre ?", "o": ["Washington", "Boston", "New York", "Miami"], "b": 2, "d": 0},
+{"t": "Dans quelle ville se trouve la Sagrada Família ?", "o": ["Barcelone", "Lisbonne", "Madrid", "Séville"], "b": 0, "d": 0},
+{"t": "Dans quelle ville se trouve Big Ben ?", "o": ["Dublin", "Londres", "Manchester", "Édimbourg"], "b": 1, "d": 0},
+{"t": "Dans quelle ville se trouve la célèbre tour penchée italienne ?", "o": ["Florence", "Venise", "Pise", "Vérone"], "b": 2, "d": 0},
+{"t": "Quel pays a construit la Grande Muraille ?", "o": ["Le Japon", "La Corée", "La Mongolie", "La Chine"], "b": 3, "d": 0},
+{"t": "Quel monument se dresse en haut des Champs-Élysées ?", "o": ["L’Arc de triomphe", "Le Panthéon", "Le Sacré-Cœur", "Les Invalides"], "b": 0, "d": 0},
+{"t": "Quelle ville le Christ Rédempteur domine-t-il ?", "o": ["Buenos Aires", "Rio de Janeiro", "São Paulo", "Brasilia"], "b": 1, "d": 0},
+{"t": "Près de quelle ville se trouvent les pyramides de Gizeh ?", "o": ["Assouan", "Alexandrie", "Louxor", "Le Caire"], "b": 3, "d": 0},
+{"t": "Dans quel pays se trouve la cité de Pétra ?", "o": ["Le Liban", "La Syrie", "La Jordanie", "L’Égypte"], "b": 2, "d": 1},
+{"t": "Dans quel pays se trouve le temple d’Angkor Vat ?", "o": ["Le Cambodge", "La Thaïlande", "Le Vietnam", "Le Laos"], "b": 0, "d": 1},
+{"t": "Dans quelle ville se trouve Sainte-Sophie, l’ancienne basilique byzantine ?", "o": ["Thessalonique", "Ravenne", "Athènes", "Istanbul"], "b": 3, "d": 1},
+{"t": "Qui a conçu la pyramide du Louvre ?", "o": ["Renzo Piano", "Ieoh Ming Pei", "Jean Nouvel", "Le Corbusier"], "b": 1, "d": 1},
+{"t": "Dans quelle ville se trouve l’Atomium ?", "o": ["Bruxelles", "Berlin", "Luxembourg", "Amsterdam"], "b": 0, "d": 1},
+{"t": "Dans quelle ville se trouve l’Alhambra ?", "o": ["Tolède", "Cordoue", "Grenade", "Séville"], "b": 2, "d": 1},
+{"t": "Dans quelle ville se trouve le Burj Khalifa ?", "o": ["Dubaï", "Abou Dabi", "Doha", "Riyad"], "b": 0, "d": 1},
+{"t": "Où se trouve Stonehenge ?", "o": ["En Irlande", "Au pays de Galles", "En Écosse", "En Angleterre"], "b": 3, "d": 1},
+{"t": "En quelle année la tour Eiffel a-t-elle été inaugurée ?", "o": ["1878", "1889", "1900", "1912"], "b": 1, "d": 1},
+{"t": "Quelle rivière le viaduc de Millau enjambe-t-il ?", "o": ["La Dordogne", "Le Tarn", "Le Lot", "L’Aveyron"], "b": 1, "d": 1}]},
+{"id":"t20","nom":"Blind test","q":[
+{"t": "Quel est cet air ?", "o": ["Alouette", "Frère Jacques", "Une souris verte", "Au clair de la lune"], "b": 1, "d": 0, "m": "150 C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2"},
+{"t": "Quel est cet air ?", "o": ["Au clair de la lune", "Frère Jacques", "Dodo, l’enfant do", "À la claire fontaine"], "b": 0, "d": 0, "m": "130 C4 C4 C4 D4 E4:2 D4:2 C4 E4 D4 D4 C4:4 C4 C4 C4 D4 E4:2 D4:2 C4 E4 D4 D4 C4:4"},
+{"t": "Quel est cet air ?", "o": ["La Marseillaise", "L’Hymne à l’amour", "Le Printemps (Vivaldi)", "Ode à la joie (Beethoven)"], "b": 3, "d": 0, "m": "140 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2"},
+{"t": "Quel est cet air ?", "o": ["Douce nuit", "Vive le vent", "Mon beau sapin", "Il est né, le divin enfant"], "b": 1, "d": 0, "m": "190 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2"},
+{"t": "Quel est cet air ?", "o": ["Joyeux anniversaire", "Bon voyage, monsieur Dumollet", "Vive le vent", "Ce n’est qu’un au revoir"], "b": 0, "d": 0, "m": "120 G4:.75 G4:.25 A4 G4 C5 B4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 B4 A4 F5:.75 F5:.25 E5 C5 D5 C5:2"},
+{"t": "Quel est cet air ?", "o": ["Le Lac des cygnes (Tchaïkovski)", "La Lettre à Élise (Beethoven)", "Clair de lune (Debussy)", "La Marche turque (Mozart)"], "b": 1, "d": 0, "m": "300 E5 D#5 E5 D#5 E5 B4 D5 C5 A4:2 r C4 E4 A4 B4:2 r E4 G#4 B4 C5:2 r E4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4:2 r C4 E4 A4 B4:2 r E4 C5 B4 A4:3"},
+{"t": "Quel est cet air ?", "o": ["La Madelon", "La Marseillaise", "God Save the King", "Le Chant des partisans"], "b": 1, "d": 0, "m": "110 D4:.25 D4:.75 D4:.25 G4 G4 A4 A4 D5:1.5 B4:.5 G4:.75 G4:.25 B4:.75 G4:.25 E4 C5:2 A4:.75 F#4:.25 G4:2"},
+{"t": "Quel est cet air ?", "o": ["La 40e Symphonie (Mozart)", "La 5e Symphonie (Beethoven)", "La Chevauchée des Walkyries (Wagner)", "Carmina Burana (Orff)"], "b": 1, "d": 0, "m": "220 G4 G4 G4 D#4:5 r F4 F4 F4 D4:6 r G4 G4 G4 D#4 G#4 G#4 G#4 G4 D#5 D#5 D#5 C5:4"},
+{"t": "Quel est cet air ?", "o": ["L’Ave Maria (Schubert)", "Le Beau Danube bleu (Strauss)", "La Marche funèbre (Chopin)", "La Marche nuptiale de Wagner"], "b": 3, "d": 0, "m": "80 G4 C5:.75 C5:.25 C5:2 G4 D5:.75 B4:.25 C5:2 G4 C5:.75 F5:.25 F5 E5:.75 D5:.25 C5 B4:.75 C5:.25 D5:2"},
+{"t": "Quel est cet air ?", "o": ["J’ai du bon tabac", "Il était un petit navire", "Sur le pont d’Avignon", "Savez-vous planter les choux ?"], "b": 2, "d": 0, "m": "180 F4 F4 F4:2 G4 G4 G4:2 A4 A#4 C5 F4 E4 F4 G4 C4 F4 F4 F4:2 G4 G4 G4:2 A4 A#4 C5 F4 G4 E4 F4:2"},
+{"t": "Quel est cet air ?", "o": ["La Petite Musique de nuit (Mozart)", "La Marche turque (Mozart)", "La Truite (Schubert)", "La Marche de Radetzky (Strauss)"], "b": 0, "d": 1, "m": "130 G4 r:.5 D4:.5 G4 r:.5 D4:.5 G4:.5 D4:.5 G4:.5 B4:.5 D5:2 C5 r:.5 A4:.5 C5 r:.5 A4:.5 C5:.5 A4:.5 F#4:.5 A4:.5 D4:2"},
+{"t": "Quel est cet air ?", "o": ["Dans l’antre du roi de la montagne (Grieg)", "Une nuit sur le mont Chauve (Moussorgski)", "L’Apprenti sorcier (Dukas)", "La Danse macabre (Saint-Saëns)"], "b": 0, "d": 1, "m": "240 B3 C#4 D4 E4 F#4 D4 F#4:2 F4 C#4 F4:2 E4 C4 E4:2 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4 F#4 A4:4"},
+{"t": "Quel est cet air ?", "o": ["La donna è mobile (Verdi)", "L’air du Toréador (Bizet)", "L’air du Barbier de Séville (Rossini)", "La Habanera (Bizet)"], "b": 1, "d": 1, "m": "110 C5 D5:.75 C5:.25 A4 A4 A4:.75 G4:.25 A4:.75 A#4:.25 A4:2 A#4 G4:.75 C5:.25 A4:2 F4 D4:.75 G4:.25 C4:2"},
+{"t": "Quel est cet air ?", "o": ["La Danse macabre (Saint-Saëns)", "Adagio d’Albinoni", "La Marche funèbre (Chopin)", "Toccata et fugue en ré mineur (Bach)"], "b": 3, "d": 1, "m": "80 A4:.25 G4:.25 A4:2 r:.5 G4:.25 F4:.25 E4:.25 D4:.25 C#4:.5 D4:2 r A3:.25 G3:.25 A3:2 r:.5 E3:.5 F3:.5 C#3:.5 D3:2"},
+{"t": "Quel est cet air ?", "o": ["Le Printemps (Vivaldi)", "La Petite Musique de nuit (Mozart)", "Le Canon de Pachelbel", "L’Hiver (Vivaldi)"], "b": 0, "d": 1, "m": "105 E4:.5 G#4:.5 G#4:.5 G#4:.5 F#4:.25 E4:.25 B4:1.5 B4:.25 A4:.25 G#4:.5 G#4:.5 G#4:.5 F#4:.25 E4:.25 B4:1.5 B4:.25 A4:.25 G#4:.5 A4:.25 B4:.25 A4:.5 G#4:.5 F#4"},
+{"t": "Quel est cet air ?", "o": ["Le Beau Danube bleu (Strauss)", "La Valse de l’Empereur (Strauss)", "La Valse des fleurs (Tchaïkovski)", "La Marche de Radetzky (Strauss)"], "b": 0, "d": 1, "m": "170 D4 D4 F#4 A4 A4:2 A5 A5:2 F#5 F#5:2 D4 D4 F#4 A4 A4:2 A5 A5:2 G5 G5:2"},
+{"t": "Quel est cet air ?", "o": ["Le Canon de Pachelbel", "L’Ave Maria (Schubert)", "L’Aria de Bach", "Adagio d’Albinoni"], "b": 0, "d": 1, "m": "100 F#5:2 E5:2 D5:2 C#5:2 B4:2 A4:2 B4:2 C#5:2 D5:2 C#5:2 B4:2 A4:2 G4:2 F#4:2 G4:2 E4:2"},
+{"t": "Quel est cet air ?", "o": ["Le Cygne (Saint-Saëns)", "Le Lac des cygnes (Tchaïkovski)", "Gymnopédie n° 1 (Satie)", "Casse-Noisette (Tchaïkovski)"], "b": 1, "d": 1, "m": "90 F#5:2 B4:.5 C#5:.5 D5:.5 E5:.5 F#5:1.5 D5:.5 F#5:1.5 D5:.5 F#5:1.5 B4:.5 D5:.5 B4:.5 G4:.5 D5:.5 B4:2"},
+{"t": "Quel est cet air ?", "o": ["La Symphonie pathétique (Tchaïkovski)", "La Symphonie du Nouveau Monde (Dvořák)", "Peer Gynt : Au matin (Grieg)", "La Moldau (Smetana)"], "b": 1, "d": 1, "m": "60 E4:.75 G4:.25 G4 E4:.75 D4:.25 C4 D4:.75 E4:.25 G4:.75 E4:.25 D4:2 E4:.75 G4:.25 G4 E4:.75 D4:.25 C4 D4:.75 E4:.25 D4:.75 C4:.25 C4:2"},
+{"t": "Quel est cet air ?", "o": ["Rêverie (Schumann)", "La Berceuse (Brahms)", "Clair de lune (Debussy)", "L’Ave Maria (Schubert)"], "b": 1, "d": 1, "m": "85 E4:.5 E4:.5 G4:2 E4:.5 E4:.5 G4:2 E4:.5 G4:.5 C5 B4 A4 A4 G4 D4:.5 E4:.5 F4 D4 D4:.5 E4:.5 F4:2"}]},
+{"id":"t21","nom":"Blind test au buzzer","buz":1,"q":[]},
+{"id":"t22","nom":"Blind test années 80","sp":1,"q":[
+{"t": "Quel est ce titre ?", "o": ["Take On Me, a-ha", "Like a Virgin, Madonna", "Girls Just Want to Have Fun, Cyndi Lauper", "Billie Jean, Michael Jackson"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7J1uxwnxfQLu4APicE5Rnj"},
+{"t": "Quel est ce titre ?", "o": ["Take On Me, a-ha", "Like a Virgin, Madonna", "Girls Just Want to Have Fun, Cyndi Lauper", "Every Breath You Take, The Police"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2WfaOiMkCvy7F5fcp2zZ8L"},
+{"t": "Quel est ce titre ?", "o": ["Every Breath You Take, The Police", "Eye of the Tiger, Survivor", "Girls Just Want to Have Fun, Cyndi Lauper", "Africa, Toto"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/4y1LsJpmMti1PfRQV9AWWe"},
+{"t": "Quel est ce titre ?", "o": ["Like a Virgin, Madonna", "Girls Just Want to Have Fun, Cyndi Lauper", "Every Breath You Take, The Police", "Eye of the Tiger, Survivor"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/1ZPlNanZsJSPK5h9YZZFbZ"},
+{"t": "Quel est ce titre ?", "o": ["Africa, Toto", "Sweet Dreams, Eurythmics", "Eye of the Tiger, Survivor", "Wake Me Up Before You Go-Go, Wham!"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2HHtWyy5CgaQbC7XSoOb0e"},
+{"t": "Quel est ce titre ?", "o": ["Africa, Toto", "Sweet Dreams, Eurythmics", "Wake Me Up Before You Go-Go, Wham!", "I Wanna Dance with Somebody, Whitney Houston"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2374M0fQpWi3dLnB54qaLX"},
+{"t": "Quel est ce titre ?", "o": ["Wake Me Up Before You Go-Go, Wham!", "I Wanna Dance with Somebody, Whitney Houston", "Billie Jean, Michael Jackson", "Sweet Dreams, Eurythmics"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/1TfqLAPs4K3s2rJMoCokcS"},
+{"t": "Quel est ce titre ?", "o": ["I Wanna Dance with Somebody, Whitney Houston", "Wake Me Up Before You Go-Go, Wham!", "Billie Jean, Michael Jackson", "Take On Me, a-ha"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0ikz6tENMONtK6qGkOrU3c"},
+{"t": "Quel est ce titre ?", "o": ["Billie Jean, Michael Jackson", "I Wanna Dance with Somebody, Whitney Houston", "Take On Me, a-ha", "Like a Virgin, Madonna"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2tUBqZG2AbRi7Q0BIrVrEj"},
+{"t": "Quel est ce titre ?", "o": ["Eye of the Tiger, Survivor", "Africa, Toto", "Every Breath You Take, The Police", "Sweet Dreams, Eurythmics"], "b": 2, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["You Spin Me Round, Dead or Alive", "Relax, Frankie Goes to Hollywood", "Blue Monday, New Order", "Tainted Love, Soft Cell"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Don’t You (Forget About Me), Simple Minds", "Self Control, Laura Branigan", "Such a Shame, Talk Talk", "Fade to Grey, Visage"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Don’t You (Forget About Me), Simple Minds", "Blue Monday, New Order", "Self Control, Laura Branigan", "Such a Shame, Talk Talk"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["You Spin Me Round, Dead or Alive", "Relax, Frankie Goes to Hollywood", "Blue Monday, New Order", "Don’t You (Forget About Me), Simple Minds"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Tainted Love, Soft Cell", "Maniac, Michael Sembello", "You Spin Me Round, Dead or Alive", "Relax, Frankie Goes to Hollywood"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Fade to Grey, Visage", "Enola Gay, OMD", "Maniac, Michael Sembello", "Such a Shame, Talk Talk"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Blue Monday, New Order", "Don’t You (Forget About Me), Simple Minds", "Relax, Frankie Goes to Hollywood", "Self Control, Laura Branigan"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Enola Gay, OMD", "Maniac, Michael Sembello", "Tainted Love, Soft Cell", "You Spin Me Round, Dead or Alive"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Such a Shame, Talk Talk", "Fade to Grey, Visage", "Self Control, Laura Branigan", "Enola Gay, OMD"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Enola Gay, OMD", "Maniac, Michael Sembello", "Fade to Grey, Visage", "Tainted Love, Soft Cell"], "b": 2, "d": 1, "w": 1}]},
+{"id":"t23","nom":"Blind test années 90 et 2000","sp":1,"q":[
+{"t": "Quel est ce titre ?", "o": ["Lose Yourself, Eminem", "Everybody, Backstreet Boys", "Wannabe, Spice Girls", "Crazy in Love, Beyoncé"], "b": 2, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Hips Don’t Lie, Shakira", "Barbie Girl, Aqua", "Smells Like Teen Spirit, Nirvana", "Wannabe, Spice Girls"], "b": 2, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Barbie Girl, Aqua", "Wannabe, Spice Girls", "Lose Yourself, Eminem", "Everybody, Backstreet Boys"], "b": 0, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Umbrella, Rihanna", "Blue (Da Ba Dee), Eiffel 65", "Baby One More Time, Britney Spears", "Smells Like Teen Spirit, Nirvana"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3MjUtNVVq3C8Fn0MP3zhXa"},
+{"t": "Quel est ce titre ?", "o": ["Crazy in Love, Beyoncé", "Baby One More Time, Britney Spears", "Umbrella, Rihanna", "Everybody, Backstreet Boys"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/1di1BEgJYzPvXUuinsYJGP"},
+{"t": "Quel est ce titre ?", "o": ["Baby One More Time, Britney Spears", "Crazy in Love, Beyoncé", "Umbrella, Rihanna", "Blue (Da Ba Dee), Eiffel 65"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5IVuqXILoxVWvWEPm82Jxr"},
+{"t": "Quel est ce titre ?", "o": ["Barbie Girl, Aqua", "Wannabe, Spice Girls", "Lose Yourself, Eminem", "Hips Don’t Lie, Shakira"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3d0WouFnFmr0K3kjeza3fF"},
+{"t": "Quel est ce titre ?", "o": ["Everybody, Backstreet Boys", "Lose Yourself, Eminem", "Crazy in Love, Beyoncé", "Baby One More Time, Britney Spears"], "b": 1, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Blue (Da Ba Dee), Eiffel 65", "Smells Like Teen Spirit, Nirvana", "Hips Don’t Lie, Shakira", "Barbie Girl, Aqua"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7lMIJ4EFWRVoAIPDpeGyM3"},
+{"t": "Quel est ce titre ?", "o": ["Umbrella, Rihanna", "Blue (Da Ba Dee), Eiffel 65", "Smells Like Teen Spirit, Nirvana", "Hips Don’t Lie, Shakira"], "b": 0, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Lady (Hear Me Tonight), Modjo", "Zombie, The Cranberries", "Bitter Sweet Symphony, The Verve", "What Is Love, Haddaway"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Rhythm Is a Dancer, Snap!", "Torn, Natalie Imbruglia", "Music Sounds Better with You, Stardust", "Freed from Desire, Gala"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Murder on the Dancefloor, Sophie Ellis-Bextor", "Bitter Sweet Symphony, The Verve", "Mr. Brightside, The Killers", "Rhythm Is a Dancer, Snap!"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Music Sounds Better with You, Stardust", "Torn, Natalie Imbruglia", "Freed from Desire, Gala", "What Is Love, Haddaway"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["What Is Love, Haddaway", "Lady (Hear Me Tonight), Modjo", "Freed from Desire, Gala", "Zombie, The Cranberries"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Lady (Hear Me Tonight), Modjo", "Zombie, The Cranberries", "Bitter Sweet Symphony, The Verve", "Murder on the Dancefloor, Sophie Ellis-Bextor"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Music Sounds Better with You, Stardust", "Freed from Desire, Gala", "What Is Love, Haddaway", "Lady (Hear Me Tonight), Modjo"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Mr. Brightside, The Killers", "Rhythm Is a Dancer, Snap!", "Murder on the Dancefloor, Sophie Ellis-Bextor", "Torn, Natalie Imbruglia"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Bitter Sweet Symphony, The Verve", "Murder on the Dancefloor, Sophie Ellis-Bextor", "Zombie, The Cranberries", "Mr. Brightside, The Killers"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Rhythm Is a Dancer, Snap!", "Torn, Natalie Imbruglia", "Music Sounds Better with You, Stardust", "Mr. Brightside, The Killers"], "b": 3, "d": 1, "w": 1}]},
+{"id":"t24","nom":"Blind test années 2010 et 2020","sp":1,"q":[
+{"t": "Quel est ce titre ?", "o": ["Happy, Pharrell Williams", "Shake It Off, Taylor Swift", "Gangnam Style, PSY", "Rolling in the Deep, Adele"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/60nZcImufyMA1MKQY3dcCH"},
+{"t": "Quel est ce titre ?", "o": ["Shape of You, Ed Sheeran", "Get Lucky, Daft Punk", "Despacito, Luis Fonsi", "Bad Guy, Billie Eilish"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7qiZfU4dY1lWllzX7mPBI3"},
+{"t": "Quel est ce titre ?", "o": ["Shape of You, Ed Sheeran", "Get Lucky, Daft Punk", "Rolling in the Deep, Adele", "Despacito, Luis Fonsi"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/1c8gk2PeTE04A1pIDH9YMk"},
+{"t": "Quel est ce titre ?", "o": ["Blinding Lights, The Weeknd", "Uptown Funk, Mark Ronson et Bruno Mars", "Happy, Pharrell Williams", "Shake It Off, Taylor Swift"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/32OlwWuMpZ6b0aN2RZOeMS"},
+{"t": "Quel est ce titre ?", "o": ["Happy, Pharrell Williams", "Shake It Off, Taylor Swift", "Blinding Lights, The Weeknd", "Gangnam Style, PSY"], "b": 2, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Bad Guy, Billie Eilish", "Uptown Funk, Mark Ronson et Bruno Mars", "Blinding Lights, The Weeknd", "Happy, Pharrell Williams"], "b": 0, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Bad Guy, Billie Eilish", "Uptown Funk, Mark Ronson et Bruno Mars", "Despacito, Luis Fonsi", "Blinding Lights, The Weeknd"], "b": 2, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Rolling in the Deep, Adele", "Shape of You, Ed Sheeran", "Get Lucky, Daft Punk", "Gangnam Style, PSY"], "b": 3, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Despacito, Luis Fonsi", "Bad Guy, Billie Eilish", "Uptown Funk, Mark Ronson et Bruno Mars", "Get Lucky, Daft Punk"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/69kOkLUCkxIZYexIgSG8rq"},
+{"t": "Quel est ce titre ?", "o": ["Gangnam Style, PSY", "Shake It Off, Taylor Swift", "Rolling in the Deep, Adele", "Shape of You, Ed Sheeran"], "b": 1, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Take Me to Church, Hozier", "Counting Stars, OneRepublic", "Dance Monkey, Tones and I", "Wake Me Up, Avicii"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["As It Was, Harry Styles", "Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Dance Monkey, Tones and I"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Pumped Up Kicks, Foster the People", "Flowers, Miley Cyrus"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Take Me to Church, Hozier", "Counting Stars, OneRepublic", "Dance Monkey, Tones and I", "As It Was, Harry Styles"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Wake Me Up, Avicii", "Take Me to Church, Hozier", "Royals, Lorde", "Counting Stars, OneRepublic"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Royals, Lorde", "Wake Me Up, Avicii", "Flowers, Miley Cyrus", "Take Me to Church, Hozier"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Dance Monkey, Tones and I", "As It Was, Harry Styles", "Counting Stars, OneRepublic", "Levitating, Dua Lipa"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Pumped Up Kicks, Foster the People", "Somebody That I Used to Know, Gotye", "Flowers, Miley Cyrus", "Royals, Lorde"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["As It Was, Harry Styles", "Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Pumped Up Kicks, Foster the People"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Flowers, Miley Cyrus", "Pumped Up Kicks, Foster the People", "Royals, Lorde", "Wake Me Up, Avicii"], "b": 1, "d": 1, "w": 1}]},
+{"id":"t25","nom":"Blind test chanson française","sp":1,"q":[
+{"t": "Quel est ce titre ?", "o": ["La Bohème, Charles Aznavour", "Balance ton quoi, Angèle", "Alors on danse, Stromae", "Les Lacs du Connemara, Michel Sardou"], "b": 3, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Je veux, Zaz", "Les Lacs du Connemara, Michel Sardou", "Allumer le feu, Johnny Hallyday", "La Bohème, Charles Aznavour"], "b": 2, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Quand la musique est bonne, Jean-Jacques Goldman", "Les Champs-Élysées, Joe Dassin", "Foule sentimentale, Alain Souchon", "Allumer le feu, Johnny Hallyday"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0Wh6e5EkmQseBGVeJqzC9X"},
+{"t": "Quel est ce titre ?", "o": ["Quand la musique est bonne, Jean-Jacques Goldman", "Alexandrie Alexandra, Claude François", "Les Champs-Élysées, Joe Dassin", "Foule sentimentale, Alain Souchon"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2e9Sa881KIjKK0y86iNZ6C"},
+{"t": "Quel est ce titre ?", "o": ["Foule sentimentale, Alain Souchon", "Allumer le feu, Johnny Hallyday", "Les Champs-Élysées, Joe Dassin", "Je veux, Zaz"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/4VWbPQUPvLes814r6T11Jz"},
+{"t": "Quel est ce titre ?", "o": ["Je veux, Zaz", "Les Lacs du Connemara, Michel Sardou", "La Bohème, Charles Aznavour", "Balance ton quoi, Angèle"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/734dz1YaFITwawPpM25fSt"},
+{"t": "Quel est ce titre ?", "o": ["Alexandrie Alexandra, Claude François", "Quand la musique est bonne, Jean-Jacques Goldman", "Alors on danse, Stromae", "Les Champs-Élysées, Joe Dassin"], "b": 2, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Foule sentimentale, Alain Souchon", "Allumer le feu, Johnny Hallyday", "Je veux, Zaz", "Les Lacs du Connemara, Michel Sardou"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2W4ZxAHZAXOf6r65pCskGR"},
+{"t": "Quel est ce titre ?", "o": ["Balance ton quoi, Angèle", "La Bohème, Charles Aznavour", "Alors on danse, Stromae", "Alexandrie Alexandra, Claude François"], "b": 1, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Alors on danse, Stromae", "Alexandrie Alexandra, Claude François", "Quand la musique est bonne, Jean-Jacques Goldman", "Balance ton quoi, Angèle"], "b": 3, "d": 0, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "Laissez-moi danser, Dalida", "Un autre monde, Téléphone"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Résiste, France Gall", "Le Sud, Nino Ferrer", "Marcia Baila, Les Rita Mitsouko", "Mistral gagnant, Renaud"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Les Démons de minuit, Images", "Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "L’Aventurier, Indochine"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Résiste, France Gall", "Le Sud, Nino Ferrer", "Un autre monde, Téléphone", "Marcia Baila, Les Rita Mitsouko"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Mistral gagnant, Renaud", "L’Aventurier, Indochine", "Les Démons de minuit, Images", "Marcia Baila, Les Rita Mitsouko"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Laissez-moi danser, Dalida", "Un autre monde, Téléphone", "Résiste, France Gall", "Le Sud, Nino Ferrer"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["L’Aventurier, Indochine", "Mistral gagnant, Renaud", "Les Démons de minuit, Images", "Désenchantée, Mylène Farmer"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Laissez-moi danser, Dalida", "Femme libérée, Cookie Dingler", "Un autre monde, Téléphone", "Résiste, France Gall"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Marcia Baila, Les Rita Mitsouko", "Mistral gagnant, Renaud", "Le Sud, Nino Ferrer", "L’Aventurier, Indochine"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "Les Démons de minuit, Images", "Laissez-moi danser, Dalida"], "b": 2, "d": 1, "w": 1}]},
+{"id":"t26","nom":"Blind test rap français","sp":1,"q":[
+{"t": "Quel est ce titre ?", "o": ["Je danse le Mia, IAM", "Caroline, MC Solaar", "La Boulette, Diam’s", "Djadja, Aya Nakamura"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6P8YkdLMTBA7z5nhKXgyi3"},
+{"t": "Quel est ce titre ?", "o": ["Bella, Maître Gims", "Désolé, Sexion d’Assaut", "Je danse le Mia, IAM", "Caroline, MC Solaar"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/1vELwZM3uBYWd8HrtddD4l"},
+{"t": "Quel est ce titre ?", "o": ["Djadja, Aya Nakamura", "La Boulette, Diam’s", "Basique, Orelsan", "Bande organisée, 13 Organisé"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/4xTKTi1agJ8ACiBjjjhgTV"},
+{"t": "Quel est ce titre ?", "o": ["Bande organisée, 13 Organisé", "Tchikita, Jul", "Basique, Orelsan", "Au DD, PNL"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/45T3Ee5uw32XI2X1VNsJqn"},
+{"t": "Quel est ce titre ?", "o": ["Je danse le Mia, IAM", "Caroline, MC Solaar", "La Boulette, Diam’s", "Désolé, Sexion d’Assaut"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5NsOnvpjvH9sCz8TyVOmOz"},
+{"t": "Quel est ce titre ?", "o": ["Bande organisée, 13 Organisé", "Tchikita, Jul", "Au DD, PNL", "Bella, Maître Gims"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2JNJSm3CjesTWLOcJm4Kiz"},
+{"t": "Quel est ce titre ?", "o": ["Bella, Maître Gims", "Désolé, Sexion d’Assaut", "Je danse le Mia, IAM", "Au DD, PNL"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5lCxlSBFyP5g4EhVypAoOu"},
+{"t": "Quel est ce titre ?", "o": ["Basique, Orelsan", "Djadja, Aya Nakamura", "Bande organisée, 13 Organisé", "Tchikita, Jul"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7sKDftgGirHWTVFMtJoDoh"},
+{"t": "Quel est ce titre ?", "o": ["Au DD, PNL", "Bella, Maître Gims", "Tchikita, Jul", "Désolé, Sexion d’Assaut"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6bXd0YhKLCTvlLVc4tErH9"},
+{"t": "Quel est ce titre ?", "o": ["La Boulette, Diam’s", "Djadja, Aya Nakamura", "Caroline, MC Solaar", "Basique, Orelsan"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7BcBFcBUwuB15Y1km6RkHZ"},
+{"t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik", "Demain c’est loin, IAM"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Demain c’est loin, IAM", "Macarena, Damso", "Petit frère, IAM", "Réseaux, Niska"], "b": 0, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Pour ceux, Mafia K’1 Fry", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Demain c’est loin, IAM", "Macarena, Damso", "Petit frère, IAM", "Boxe avec les mots, Ärsenik"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Réseaux, Niska", "Nouveau Western, MC Solaar", "Petit frère, IAM", "92i Veyron, Booba"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Pour ceux, Mafia K’1 Fry", "Ma Benz, Suprême NTM", "Le Bilan, Nèg’ Marrons", "92i Veyron, Booba"], "b": 3, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["92i Veyron, Booba", "Pour ceux, Mafia K’1 Fry", "Nouveau Western, MC Solaar", "Ma Benz, Suprême NTM"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Petit frère, IAM", "Réseaux, Niska", "Macarena, Damso", "Nouveau Western, MC Solaar"], "b": 2, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Nouveau Western, MC Solaar", "Réseaux, Niska", "92i Veyron, Booba", "Pour ceux, Mafia K’1 Fry"], "b": 1, "d": 1, "w": 1},
+{"t": "Quel est ce titre ?", "o": ["Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik", "Demain c’est loin, IAM", "Macarena, Damso"], "b": 0, "d": 1, "w": 1}]},
+{"id":"t27","nom":"Blind test films et séries","sp":1,"q":[
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Star Wars", "James Bond", "Pirates des Caraïbes", "Titanic"], "b": 0, "d": 0, "w": "Star Wars Main Title, John Williams", "l": "https://open.spotify.com/track/6pZulJG7dfNrI1IOFl0wDI"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Rocky", "Le Roi lion", "Harry Potter", "SOS Fantômes"], "b": 2, "d": 0, "w": "Hedwig’s Theme, John Williams", "l": "https://open.spotify.com/track/1n8NKQRg8LVHy7oUhUgbFF"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Titanic", "Game of Thrones", "Mission impossible", "Harry Potter"], "b": 0, "d": 0, "w": "My Heart Will Go On, Céline Dion", "l": "https://open.spotify.com/track/33LC84JgLvK2KuW43MfaNq"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Roi lion", "Rocky", "SOS Fantômes", "Star Wars"], "b": 1, "d": 0, "w": "Gonna Fly Now, Bill Conti"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Titanic", "Game of Thrones", "Pirates des Caraïbes", "Mission impossible"], "b": 2, "d": 0, "w": "He’s a Pirate, Klaus Badelt"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Mission impossible", "Harry Potter", "Rocky", "Game of Thrones"], "b": 3, "d": 0, "w": "Game of Thrones Main Title, Ramin Djawadi", "l": "https://open.spotify.com/track/48KprKXSaqDzGCO8SAnv8s"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Harry Potter", "Rocky", "Le Roi lion", "Mission impossible"], "b": 3, "d": 0, "w": "Mission: Impossible Theme, Lalo Schifrin"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Pirates des Caraïbes", "Titanic", "James Bond", "Game of Thrones"], "b": 2, "d": 0, "w": "James Bond Theme, John Barry", "l": "https://open.spotify.com/track/10UEoFmzx5FUsOtGMwbQmQ"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Roi lion", "SOS Fantômes", "Star Wars", "James Bond"], "b": 0, "d": 0, "w": "Circle of Life, Carmen Twillie"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Star Wars", "SOS Fantômes", "James Bond", "Pirates des Caraïbes"], "b": 1, "d": 0, "w": "Ghostbusters, Ray Parker Jr.", "l": "https://open.spotify.com/track/3m0y8qLoznUYi73SUBP8GI"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Stranger Things", "Le Fabuleux Destin d’Amélie Poulain", "Friends", "Interstellar"], "b": 1, "d": 1, "w": "Comptine d’un autre été, Yann Tiersen"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Pulp Fiction", "Retour vers le futur", "Le Parrain", "Les Dents de la mer"], "b": 0, "d": 1, "w": "Misirlou, Dick Dale"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Bon, la Brute et le Truand", "Pulp Fiction", "Retour vers le futur", "Interstellar"], "b": 3, "d": 1, "w": "Cornfield Chase, Hans Zimmer"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Fabuleux Destin d’Amélie Poulain", "Stranger Things", "Friends", "Gladiator"], "b": 3, "d": 1, "w": "Now We Are Free, Hans Zimmer"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Pulp Fiction", "Le Bon, la Brute et le Truand", "Retour vers le futur", "Le Parrain"], "b": 1, "d": 1, "w": "The Good, the Bad and the Ugly, Ennio Morricone"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Stranger Things", "Friends", "Interstellar", "Le Bon, la Brute et le Truand"], "b": 0, "d": 1, "w": "Stranger Things Theme, Kyle Dixon Michael Stein"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Les Dents de la mer", "Gladiator", "Le Fabuleux Destin d’Amélie Poulain", "Stranger Things"], "b": 0, "d": 1, "w": "Jaws Main Title, John Williams"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Les Dents de la mer", "Gladiator", "Le Parrain", "Le Fabuleux Destin d’Amélie Poulain"], "b": 2, "d": 1, "w": "The Godfather Love Theme, Nino Rota"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Parrain", "Les Dents de la mer", "Retour vers le futur", "Gladiator"], "b": 2, "d": 1, "w": "Back to the Future Theme, Alan Silvestri"},
+{"t": "De quel film ou de quelle série vient cette musique ?", "o": ["Interstellar", "Le Bon, la Brute et le Truand", "Friends", "Pulp Fiction"], "b": 2, "d": 1, "w": "I’ll Be There for You, The Rembrandts"}]},
+{"id":"t28","nom":"Blind test Noël","q":[
+{"t": "Quel est cet air ?", "o": ["Mon beau sapin", "Les anges dans nos campagnes", "Ce n’est qu’un au revoir", "Vive le vent"], "b": 3, "d": 0, "m": "190 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2"},
+{"t": "Quel est cet air ?", "o": ["Douce nuit", "Joy to the World", "Vive le vent", "Mon beau sapin"], "b": 0, "d": 0, "m": "100 G4:1.5 A4:.5 G4 E4:3 G4:1.5 A4:.5 G4 E4:3 D5:2 D5 B4:3 C5:2 C5 G4:3"},
+{"t": "Quel est cet air ?", "o": ["Les anges dans nos campagnes", "Ce n’est qu’un au revoir", "Mon beau sapin", "Carol of the Bells"], "b": 2, "d": 0, "m": "105 G4 C5:.75 C5:.25 C5 D5 E5:.75 E5:.25 E5:1.5 E5:.5 D5:.5 E5:.5 F5 B4 D5 C5:2"},
+{"t": "Quel est cet air ?", "o": ["Ce n’est qu’un au revoir", "Carol of the Bells", "Les anges dans nos campagnes", "Deck the Halls"], "b": 2, "d": 0, "m": "120 A4 A4 A4 C5 C5:1.5 A#4:.5 A4:2 A4 G4 A4 C5 A4:1.5 G4:.5 F4:2"},
+{"t": "Quel est cet air ?", "o": ["Douce nuit", "We Wish You a Merry Christmas", "Joy to the World", "Vive le vent"], "b": 1, "d": 0, "m": "170 G4 C5 C5:.5 D5:.5 C5:.5 B4:.5 A4 A4 A4 D5 D5:.5 E5:.5 D5:.5 C5:.5 B4 G4 G4 E5 E5:.5 F5:.5 E5:.5 D5:.5 C5 A4 G4:.5 G4:.5 A4 D5 B4 C5:2"},
+{"t": "Quel est cet air ?", "o": ["We Wish You a Merry Christmas", "Douce nuit", "Joy to the World", "Adeste Fideles"], "b": 3, "d": 0, "m": "125 G4 G4:2 D4 G4 A4:2 D4:2 B4 A4 B4 C5 B4:2 A4 G4 G4:2 F#4 E4 F#4 G4 A4 B4 F#4:2 E4 D4:3"},
+{"t": "Quel est cet air ?", "o": ["Vive le vent", "Mon beau sapin", "Les anges dans nos campagnes", "Joy to the World"], "b": 3, "d": 0, "m": "170 C5:2 B4:1.5 A4:.5 G4:3 F4 E4:2 D4:2 C4:3 G4 A4:3 A4 B4:3 B4 C5:4"},
+{"t": "Quel est cet air ?", "o": ["Deck the Halls", "Adeste Fideles", "We Wish You a Merry Christmas", "Douce nuit"], "b": 0, "d": 0, "m": "180 C5:1.5 A#4:.5 A4 G4 F4 G4 A4 F4 G4:.5 A4:.5 A#4:.5 G4:.5 A4:1.5 G4:.5 F4 E4 F4:2"},
+{"t": "Quel est cet air ?", "o": ["Carol of the Bells", "Ce n’est qu’un au revoir", "Deck the Halls", "Adeste Fideles"], "b": 1, "d": 0, "m": "110 C4 F4:1.5 F4:.5 F4 A4 G4:1.5 F4:.5 G4 A4 F4:1.5 F4:.5 A4 C5 D5:3"},
+{"t": "Quel est cet air ?", "o": ["Deck the Halls", "Carol of the Bells", "Adeste Fideles", "We Wish You a Merry Christmas"], "b": 1, "d": 0, "m": "180 A#4 A4:.5 A#4:.5 G4 A#4 A4:.5 A#4:.5 G4 A#4 A4:.5 A#4:.5 G4 A#4 A4:.5 A#4:.5 G4"}]},
+{"id":"t29","nom":"Blind test airs du monde","q":[
+{"t": "Quel est cet air ?", "o": ["God Save the King", "J’ai du bon tabac", "Ah ! vous dirai-je, maman", "Oh When the Saints"], "b": 2, "d": 0, "m": "140 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2"},
+{"t": "Quel est cet air ?", "o": ["Oh When the Saints", "J’ai du bon tabac", "Amazing Grace", "La Cucaracha"], "b": 1, "d": 0, "m": "170 C4 D4 E4 C4 D4:2 D4 E4 F4:2 F4:2 E4:2 E4:2 C4 D4 E4 C4 D4:2 D4 E4 F4:2 G4:2 C4:4"},
+{"t": "Quel est cet air ?", "o": ["Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre", "Ah ! vous dirai-je, maman", "Alouette, gentille alouette"], "b": 3, "d": 0, "m": "130 G4:1.5 A4:.5 B4 B4 A4:.5 G4:.5 A4:.5 B4:.5 G4 D4 G4:1.5 A4:.5 B4 B4 A4:.5 G4:.5 A4:.5 B4:.5 G4:2"},
+{"t": "Quel est cet air ?", "o": ["Ah ! vous dirai-je, maman", "God Save the King", "Malbrough s’en va-t-en guerre", "J’ai du bon tabac"], "b": 2, "d": 0, "m": "260 C4 E4:2 E4 E4 D4 E4 F4:3 E4:2 E4 D4:2 D4 D4 C4 D4 E4:3 C4:2"},
+{"t": "Quel est cet air ?", "o": ["La Cucaracha", "Korobeïniki, l’air de « Tetris »", "Alouette, gentille alouette", "Le french cancan (Offenbach)"], "b": 0, "d": 0, "m": "150 C4:.5 C4:.5 C4:.5 F4:1.5 A4 C4:.5 C4:.5 C4:.5 F4:1.5 A4:1.5 F4 F4:.5 E4:.5 E4:.5 D4:.5 D4:.5 C4:2"},
+{"t": "Quel est cet air ?", "o": ["Amazing Grace", "La Cucaracha", "Korobeïniki, l’air de « Tetris »", "Oh When the Saints"], "b": 3, "d": 0, "m": "190 C4 E4 F4 G4:4 r C4 E4 F4 G4:4 r C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:4"},
+{"t": "Quel est cet air ?", "o": ["J’ai du bon tabac", "God Save the King", "Oh When the Saints", "Amazing Grace"], "b": 1, "d": 0, "m": "100 C4 C4 D4 B3:1.5 C4:.5 D4 E4 E4 F4 E4:1.5 D4:.5 C4 D4 C4 B3 C4:3"},
+{"t": "Quel est cet air ?", "o": ["Alouette, gentille alouette", "Korobeïniki, l’air de « Tetris »", "Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre"], "b": 1, "d": 0, "m": "145 E5 B4:.5 C5:.5 D5 C5:.5 B4:.5 A4 A4:.5 C5:.5 E5 D5:.5 C5:.5 B4:1.5 C5:.5 D5 E5 C5 A4 A4:2"},
+{"t": "Quel est cet air ?", "o": ["La Cucaracha", "Korobeïniki, l’air de « Tetris »", "Alouette, gentille alouette", "Amazing Grace"], "b": 3, "d": 0, "m": "95 C4 F4:2 A4:.5 F4:.5 A4:2 G4 F4:2 D4 C4:2 C4 F4:2 A4:.5 F4:.5 A4:2 G4 C5:5"},
+{"t": "Quel est cet air ?", "o": ["Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre", "Ah ! vous dirai-je, maman", "God Save the King"], "b": 0, "d": 0, "m": "150 C4:2 D4:.5 F4:.5 E4:.5 D4:.5 G4 G4 G4:.5 A4:.5 E4:.5 F4:.5 D4 D4 D4:.5 F4:.5 E4:.5 D4:.5 C4:.5 C5:.5 B4:.5 A4:.5 G4:.5 F4:.5 E4:.5 D4:.5"}]}
+]};
+
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const mem={get(st,k){try{return JSON.parse(st().getItem(k))}catch{return null}},set(st,k,v){try{v===null?st().removeItem(k):st().setItem(k,JSON.stringify(v))}catch{}}};
+const LS=()=>localStorage,SS=()=>sessionStorage;
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>ABC[x%ABC.length]).join('');
+const FORMES=['<path d="M12 2 23 21H1z"/>','<path d="M12 1 23 12 12 23 1 12z"/>','<circle cx="12" cy="12" r="10.5"/>','<path d="M2 2h20v20H2z"/>'].map(p=>`<svg class="s" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
+const gagne=g=>Array.isArray(g)?`${esc(g[0])} marque ${pts(+g[1])}`:'Personne n’a trouvé';
+const pts=n=>n.toLocaleString('fr-FR')+(n>1?' points':' point');
+const pl=(n,m)=>n+' '+m+(n>1?'s':'');
+const off=t=>{const o=$('#off');o.hidden=!t;o.textContent=t||''};
+const link=url=>mqtt.connect(url,{clientId:'qz_'+rnd(14),clean:true,reconnectPeriod:2000,connectTimeout:8000,keepalive:30});
+const lire=b=>{try{const o=JSON.parse(b.toString());return o&&typeof o=='object'?o:null}catch{return null}};
+const adr=()=>location.href.split('#')[0].split('?')[0];
+const qrSvg=t=>{const q=qrcode(0,'M');q.addData(t);q.make();return q.createSvgTag({scalable:true,margin:8,cellSize:4})};
+// horloge dans un worker : elle continue quand l'onglet passe en arrière-plan
+const horloge=(ms,f)=>{try{const w=new Worker(URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`])));w.onmessage=f;return()=>w.terminate()}catch{const t=setInterval(f,ms);return()=>clearInterval(t)}};
+// garde l'écran allumé pendant la partie
+const veille=()=>{const f=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};f();document.addEventListener('visibilitychange',f)};
+// ---- Son : mélodies jouées par la page, ou fichiers audio de l'animateur gardés dans ce navigateur
+let AC=null,arret=()=>{};
+const audio=()=>{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume?.();return AC};
+function melodie(m){
+  arret();const a=audio(),[bpm,...N]=String(m).split(' '),g=a.createGain(),T=60/(+bpm||120),R={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  g.gain.value=.5;g.connect(a.destination);let t=a.currentTime+.15;
+  for(let tour=0;tour<4&&t-a.currentTime<60;tour++){
+    for(const x of N.slice(0,200)){
+      const [n,d]=x.split(':'),l=Math.min(16,+(d||1))*T,k=/^([A-G])(#?)(\d)$/.exec(n);
+      if(k){const f=440*2**((R[k[1]]+(k[2]?1:0)+12*(+k[3]+1)-69)/12);
+        for(const [mul,vol,type] of[[1,.55,'triangle'],[2,.14,'sine'],[.5,.16,'sine']]){const o=a.createOscillator(),v=a.createGain();o.type=type;o.frequency.value=f*mul;
+          v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(vol,t+.012);v.gain.exponentialRampToValueAtTime(vol*.3,t+l*.8);v.gain.linearRampToValueAtTime(0,t+l*.98);
+          o.connect(v).connect(g);o.start(t);o.stop(t+l)}}
+      t+=l}
+    t+=1.2}
+  arret=()=>{g.gain.value=0;g.disconnect();arret=()=>{}};
+}
+const sons=f=>new Promise((ok,ko)=>{const r=indexedDB.open('quizdirect',1);r.onupgradeneeded=()=>r.result.createObjectStore('sons');r.onerror=()=>ko(r.error);r.onsuccess=()=>{const t=r.result.transaction('sons','readwrite'),q=f(t.objectStore('sons'));t.oncomplete=()=>{ok(q.result);r.result.close()};t.onerror=t.onabort=()=>{ko(t.error);r.result.close()}}});
+async function fichier(id,debut){
+  arret();let stop=false;arret=()=>{stop=true};const b=await sons(s=>s.get(id));if(!b)throw Error('absent');if(stop)return;
+  const u=URL.createObjectURL(b),a=new Audio(u);a.currentTime=+debut||0;arret=()=>{a.pause();URL.revokeObjectURL(u);arret=()=>{}};await a.play();
+}
+const jouer=q=>q.a?fichier(q.a,q.dep):q.m?(melodie(q.m),Promise.resolve()):Promise.resolve();
+const lienOk=l=>typeof l=='string'&&/^https:\/\/(open\.spotify\.com|spotify\.link)\/[\w\/-]+$/.test(l);
+const lien=(q,t)=>lienOk(q.l)?q.l:'https://open.spotify.com/search/'+encodeURIComponent(t.replace(/[,()’]/g,' ').replace(/\s+/g,' ').trim());
+const nivTxt=n=>n==='Au buzzer'?n:'Niveau '+String(n||'').toLowerCase();
+const base=c=>'quizdirect/v1/'+c;
+
+/* ================= ANIMATEUR ================= */
+function animateur(){
+  let quiz=mem.get(LS,'qz_biblio'),cur=0;
+  if(!quiz||!Array.isArray(quiz.themes)){
+    quiz=structuredClone(EXEMPLE);
+    // reprend ce qui a été écrit dans les versions précédentes de la page
+    const connu=new Set(EXEMPLE.themes.flatMap(t=>t.q.map(q=>q.t))),vieux=[...(mem.get(LS,'qz_themes')?.themes||[]),{nom:'Mes questions',q:mem.get(LS,'qz_quiz')?.questions||[]}];
+    for(const v of vieux){const n=(v.q||[]).filter(q=>q.t&&!connu.has(q.t)).map(q=>({...q,d:0}));if(!n.length)continue;const t=quiz.themes.find(t=>t.nom===v.nom);t?t.q.push(...n):quiz.themes.push({id:rnd(8),nom:v.nom,q:n})}
+  }
+  const connus=quiz.recus||EXEMPLE.themes.slice(0,15).map(t=>t.id);
+  for(const t of EXEMPLE.themes)if(!connus.includes(t.id)&&!quiz.themes.some(x=>x.id===t.id))quiz.themes.push(structuredClone(t));
+  quiz.recus=EXEMPLE.themes.map(t=>t.id);
+  for(const t of EXEMPLE.themes)if(t.sp){const u=quiz.themes.find(x=>x.id===t.id);if(u)for(const q of u.q)if(q.w&&!q.l){const m=t.q.find(z=>z.l&&z.o[z.b]===q.o[q.b]);if(m)q.l=m.l}}
+  let tele=0,teleOk=false,teleSon=false,rejoue=0,parti=-1,cache=false,S=mem.get(SS,'qz_partie3'),net=null,tick=0;
+  const sauver=()=>mem.set(LS,'qz_biblio',quiz);
+  const garder=()=>mem.set(SS,'qz_partie3',S);
+  const valides=(t,d)=>t.q.filter(q=>d===undefined||(q.d?1:0)===d).filter(q=>q.t.trim()&&q.o[q.b]?.trim()&&q.o.filter(x=>x.trim()).length>1)
+    .map(q=>{const k=q.o.map((x,i)=>[x.trim(),i]).filter(x=>x[0]);return{t:q.t.trim(),o:k.map(x=>x[0]),b:k.findIndex(x=>x[1]===q.b),m:q.m,a:q.a,dep:q.dep,w:q.w,l:q.l}});
+  const melange=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const theme=id=>quiz.themes.find(t=>t.id===id);
+  const pret=(t,n)=>!!t&&(!!t.buz||[0,1].every(d=>valides(t,d).length>=BESOIN[n][d]));
+  // une série au hasard pour chaque niveau demandé, d'abord parmi les thèmes qui n'ont pas servi
+  const manuel=q=>!!q&&!!q.w&&!q.a&&!q.z,aLancer=q=>typeof q.w=='string'?q.w:q.o[q.b];
+  const auto=t=>!t.buz&&t.q.length>0&&t.q.every(q=>q.a||q.m),blind=t=>!!t.sp||auto(t);
+  const musical=t=>!!t&&!!(blind(t)||t.buz);
+  const tirer=(nivs,evite=[],mus=[])=>{const pris=[];return nivs.map((n,i)=>{const p=melange(quiz.themes.filter(t=>!t.buz&&(mus[i]?blind(t):!t.sp)&&pret(t,n)&&!pris.includes(t.id)).map(t=>t.id)),t=p.find(i=>!evite.includes(i))||p[0];pris.push(t);return t&&{t,n}}).filter(Boolean)};
+  function composer(ch){
+    S.ch=structuredClone(ch);S.series=ch.map(c=>theme(c.t).nom.trim()||'Sans titre');S.pl=ch.map(c=>lienOk(theme(c.t).pl)?theme(c.t).pl:'');S.niv=ch.map(c=>theme(c.t).buz?'Au buzzer':NIV[c.n]);
+    S.qs=ch.flatMap(c=>theme(c.t).buz?Array.from({length:NQ},()=>({t:'Quel est ce titre ?',o:[],b:1,z:1})):[0,1].flatMap(d=>{const v=valides(theme(c.t),d),k=BESOIN[c.n][d];return v.length>k?melange(v).slice(0,k):v.slice(0,k)}));
+  }
+
+  function accueil(){
+    app.className='';
+    app.innerHTML=`<section class="home"><div><h1>Quiz en direct</h1>
+      <p>La télé affiche la question et le chrono, chacun vote sur son téléphone, et vous pilotez depuis cette page.</p>
+      <button class="go" id="open">Ouvrir la salle</button><p id="msg" role="alert"></p>
+      <form id="fj" class="row" style="margin-top:22px"><label for="cj">Rejoindre une partie</label><input id="cj" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Code" style="width:130px;text-transform:uppercase"><button>Rejoindre</button></form><p id="ej" role="alert"></p>
+      ${/Android/.test(navigator.userAgent)&&!/QuizApp/.test(navigator.userAgent)?'<p><a href="quiz.apk">Installer l’appli Android</a></p>':''}</div>
+      <div class="buzz" aria-hidden="true">${FORMES.map((f,i)=>`<i class="c${i}">${f}</i>`).join('')}</div></section>
+      ${location.protocol=='file:'?'<p class="note">Cette page est ouverte depuis votre ordinateur : les téléphones ne pourront pas l’atteindre. Mettez d’abord le fichier en ligne, puis ouvrez son adresse en https.</p>':''}
+      <section class="ed"><div class="row"><h2>Construire la partie</h2><button class="sp cl" id="alea">Tirer 5 thèmes au hasard</button><button class="cl" id="soir">5 blind tests au hasard</button></div>
+      <div id="bpar" hidden><b>Parties enregistrées</b><div class="row" id="par" style="margin-top:8px"></div></div>
+      <div><b>Niveau de toutes les séries</b><div class="row" id="niv" style="margin:8px 0">${Object.entries(NIV).map(([k,v])=>`<button class="cl" data-n="${k}">${v}</button>`).join('')}</div><p id="exn"></p></div>
+      <div><b>Thèmes</b><p id="info" aria-live="polite"></p></div><div class="ths" id="ths"></div>
+      <div><b>Ordre et niveau de chaque série</b><ol class="ser" id="ser"></ol></div>
+      <div class="set"><label>Nom de la partie<input id="titre" maxlength="60"></label><label>Temps par question<select id="duree">${[10,15,20,30,45,60].map(d=>`<option value="${d}">${d} secondes</option>`).join('')}</select></label></div>
+      <div class="row"><button id="enr" class="cl">Enregistrer cette partie</button><span id="menr" role="status"></span></div></section>
+      <section class="ed"><div class="row"><h2>Modifier les questions</h2><button class="sp cl" id="ex">Tout remettre à zéro</button></div>
+      <div class="set"><label>Thème à modifier<select id="th"></select></label><div class="row" style="align-items:end"><button id="nt" class="cl">Nouveau thème</button><button id="nb" class="cl">Nouveau blind test</button><button id="dt" class="cl">Supprimer ce thème</button></div></div>
+      <label>Nom du thème<input id="nom" maxlength="40"></label>
+      <label id="bpl">Lien de la playlist Spotify, facultatif<input id="pl" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label><p id="mpl" role="status"></p>
+      <p>Une série facile demande 10 questions faciles, une série difficile 10 difficiles, une série moyenne 5 de chaque. S’il y en a plus, elles sont tirées au hasard. Cochez la bonne réponse.</p>
+      <div id="qs" style="display:grid;gap:20px"></div><button id="add" class="go">Ajouter une question</button></section>`;
+    $('#titre').value=quiz.titre;$('#duree').value=quiz.duree;
+    $('#titre').oninput=e=>{quiz.titre=e.target.value;sauver()};
+    $('#duree').onchange=e=>{quiz.duree=+e.target.value;sauver()};
+    const sur=(b,txt,f)=>{let ok=0;const t0=b.textContent;b.onclick=()=>{if(ok)return f();ok=1;b.textContent=txt;setTimeout(()=>{ok=0;b.textContent=t0},4000)}};
+    sur($('#ex'),'Effacer mes changements ?',()=>{quiz=structuredClone(EXEMPLE);quiz.recus=EXEMPLE.themes.map(t=>t.id);cur=0;sauver();accueil()});
+    sur($('#dt'),'Confirmer ?',()=>{const id=quiz.themes[cur].id;quiz.themes.splice(cur,1);quiz.choix=quiz.choix.filter(c=>c.t!==id);if(!quiz.themes.length)quiz.themes.push({id:rnd(8),nom:'Nouveau thème',q:[]});cur=0;sauver();$('#dt').textContent='Supprimer ce thème';choix();liste()});
+    $('#nb').onclick=()=>{quiz.themes.push({id:rnd(8),nom:'Mon blind test',sp:1,q:Array.from({length:NQ},()=>({t:'Quel est ce titre ?',o:['','','',''],b:0,d:0,w:1}))});cur=quiz.themes.length-1;sauver();choix();liste();$('#nom').focus();$('#nom').select()};
+    $('#nt').onclick=()=>{quiz.themes.push({id:rnd(8),nom:'Nouveau thème',q:Array.from({length:NQ},()=>({t:'',o:['','','',''],b:0,d:0}))});cur=quiz.themes.length-1;sauver();choix();liste();$('#nom').focus();$('#nom').select()};
+    $('#th').onchange=e=>{cur=+e.target.value;liste()};
+    $('#pl').oninput=e=>{const v=e.target.value.trim().split('?')[0];quiz.themes[cur].pl=lienOk(v)?v:'';$('#mpl').textContent=v&&!lienOk(v)?'Ce lien Spotify n’est pas valable.':'';sauver()};
+    $('#nom').oninput=e=>{quiz.themes[cur].nom=e.target.value;sauver();choix()};
+    $('#alea').onclick=()=>{quiz.choix=tirer(Array(NS).fill(quiz.niv),quiz.choix.map(c=>c.t));sauver();choix()};
+    $('#soir').onclick=()=>{quiz.choix=tirer(Array(NS).fill(quiz.niv),quiz.choix.map(c=>c.t),Array(NS).fill(true));sauver();choix()};
+    $('#niv').onclick=e=>{const n=e.target.dataset.n;if(!n)return;quiz.niv=n;quiz.choix.forEach(c=>c.n=n);sauver();choix()};
+    $('#ths').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.i,p=quiz.choix.findIndex(c=>c.t===t);
+      if(p>=0)quiz.choix.splice(p,1);else if(quiz.choix.length<NS)quiz.choix.push({t,n:quiz.niv});else return $('#info').textContent='Vous avez déjà 5 séries. Retirez-en une avant d’en ajouter une autre.';
+      sauver();choix();$(`#ths [data-i="${t}"]`).focus()};
+    $('#ser').onchange=e=>{const C=quiz.choix;C[e.target.dataset.i].n=e.target.value;if(C.every(c=>c.n===C[0].n))quiz.niv=C[0].n;sauver();choix();$('#n'+e.target.dataset.i).focus()};
+    $('#ser').onclick=e=>{const a=e.target.dataset.a,i=+e.target.dataset.i,C=quiz.choix;if(!a)return;if(a=='del')C.splice(i,1);else[C[i-1],C[i]]=[C[i],C[i-1]];sauver();choix()};
+    $('#enr').onclick=()=>{if(quiz.choix.length!==NS)return $('#menr').textContent='Choisissez d’abord 5 thèmes.';
+      const nom=quiz.titre.trim()||'Quiz',p={nom,duree:quiz.duree,choix:structuredClone(quiz.choix)},i=quiz.parties.findIndex(x=>x.nom===nom);
+      if(i>=0)quiz.parties[i]=p;else quiz.parties.push(p);sauver();choix();$('#menr').textContent=`« ${nom} » est enregistrée.`};
+    $('#par').onclick=e=>{const c=e.target.dataset.c,x=e.target.dataset.x;
+      if(x!==undefined)quiz.parties.splice(x,1);
+      else if(c!==undefined){const p=quiz.parties[c];quiz.titre=p.nom;quiz.duree=p.duree;quiz.choix=structuredClone(p.choix).filter(c=>theme(c.t));$('#titre').value=p.nom;$('#duree').value=p.duree}
+      else return;sauver();choix()};
+    $('#add').onclick=()=>{const Q=quiz.themes[cur].q;const der=Q.at(-1);Q.push({t:der?.w?der.t:'',o:['','','',''],b:0,d:der?.d||0,...(der?.w?{w:1}:{})});sauver();choix();liste();$('#q'+(Q.length-1)).focus()};
+    $('#fj').onsubmit=e=>{e.preventDefault();const c=$('#cj').value.trim().toUpperCase();if(!bonCode(c))return $('#ej').textContent='Ce code n’est pas valable. Il contient 6 lettres et chiffres.';location.hash=c};
+    $('#open').onclick=ouvrir;choix();liste();
+  }
+  function choix(){
+    const C=quiz.choix,n=C.length,un=n&&C.every(c=>c.n===C[0].n)?C[0].n:n?'':quiz.niv;
+    $('#info').textContent=n==NS?'5 thèmes choisis, 50 questions. Touchez un thème pour le retirer.':`Choisissez encore ${pl(NS-n,'thème')}.`;
+    document.querySelectorAll('#niv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===un));
+    $('#exn').textContent={F:'10 questions faciles par série.',M:'5 questions faciles, puis 5 difficiles.',D:'10 questions difficiles par série.','':'Les niveaux varient selon les séries.'}[un];
+    const tuile=t=>{const p=C.findIndex(c=>c.t===t.id),ok=pret(t,p>=0?C[p].n:quiz.niv);return`<button data-i="${esc(t.id)}" aria-pressed="${p>=0}" class="${p>=0?'c'+p%4:''}"><b>${p>=0?p+1:'+'}</b><span>${esc(t.nom||'Sans titre')}${ok?'':'<small>Pas assez de questions à ce niveau</small>'}${bt(t)?`<small>${genre(t)}</small>`:''}</span></button>`},bt=t=>blind(t)||t.buz||t.q.some(q=>q.a||q.m||q.w),genre=t=>t.buz?'Au buzzer avec votre playlist':auto(t)?'La musique part toute seule':'Vrais titres, avec Spotify';
+    $('#ths').innerHTML='<b class="gr">Quiz</b>'+quiz.themes.filter(t=>!bt(t)).map(tuile).join('')+'<b class="gr">Blind test</b>'+quiz.themes.filter(bt).map(tuile).join('');
+    $('#ser').innerHTML=C.map((c,i)=>`<li><b>${i+1}</b><span>${esc(theme(c.t).nom||'Sans titre')}</span>${theme(c.t).buz?'Au buzzer':`<select id="n${i}" data-i="${i}" aria-label="Niveau de la série ${i+1}">${Object.entries(NIV).map(([k,v])=>`<option value="${k}" ${k===c.n?'selected':''}>${v}</option>`).join('')}</select>`}<button class="cl" data-a="up" data-i="${i}" ${i?'':'disabled'}>Monter</button><button class="cl" data-a="del" data-i="${i}">Retirer</button></li>`).join('');
+    $('#bpar').hidden=!quiz.parties.length;
+    $('#par').innerHTML=quiz.parties.map((p,i)=>`<span class="sv"><button class="cl" data-c="${i}">${esc(p.nom)}</button><button class="cl" data-x="${i}" aria-label="Supprimer la partie ${esc(p.nom)}">×</button></span>`).join('');
+    $('#th').innerHTML=quiz.themes.map((t,i)=>`<option value="${i}" ${i===cur?'selected':''}>${esc(t.nom||'Sans titre')}</option>`).join('');
+  }
+  function liste(){
+    const L=$('#qs'),Q=quiz.themes[cur].q;$('#nom').value=quiz.themes[cur].nom;$('#th').value=cur;$('#pl').value=quiz.themes[cur].pl||'';$('#bpl').hidden=!musical(quiz.themes[cur]);$('#mpl').textContent='';
+    L.innerHTML=Q.map((q,i)=>`<div class="q" data-i="${i}"><div class="row"><b>Question ${i+1}</b><select id="q${i}d" data-f="d" class="sp" style="width:auto" aria-label="Difficulté de la question ${i+1}"><option value="0">Facile</option><option value="1" ${q.d?'selected':''}>Difficile</option></select><button data-a="up" ${i?'':'disabled'}>Monter</button><button data-a="del">Supprimer</button></div>
+      <input id="q${i}" data-f="t" maxlength="180" aria-label="Question ${i+1}" placeholder="Votre question" value="${esc(q.t)}">
+      <div class="opts">${[0,1,2,3].map(j=>`<label><input type="radio" name="b${i}" data-f="b" value="${j}" ${q.b===j?'checked':''} aria-label="Réponse ${j+1} correcte"><input id="q${i}o${j}" data-f="o" data-j="${j}" maxlength="80" aria-label="Réponse ${j+1}" placeholder="Réponse ${j+1}" value="${esc(q.o[j]||'')}"></label>`).join('')}</div>
+      ${q.w&&!q.a?`<label>Morceau à lancer (vide : la bonne réponse)<input id="q${i}w" data-f="w" maxlength="120" value="${typeof q.w=='string'?esc(q.w):''}"></label><label>Lien Spotify exact, facultatif (Partager, puis Copier le lien)<input id="q${i}l" data-f="l" maxlength="300" placeholder="https://open.spotify.com/track/…" value="${esc(q.l||'')}"></label>`:''}
+      <div class="row"><label class="fic">${q.a?'Changer la musique':'Ajouter une musique'}<input type="file" accept="audio/*" data-f="a" id="q${i}a"></label>${q.a?`<span class="n">${esc(q.fn||'Musique')}</span><label class="row">Début (s)<input type="number" min="0" max="3600" id="q${i}s" data-f="dep" value="${+q.dep||0}" style="width:90px"></label>`:q.m?'<span>Mélodie intégrée</span>':''}${q.a||q.m?'<button data-a="ec">Écouter</button><button data-a="st">Stop</button>':''}${q.a?'<button data-a="rm">Retirer</button>':''}<span role="status" id="q${i}m"></span></div></div>`).join('');
+    $('#add').hidden=!!quiz.themes[cur].buz;
+    if(quiz.themes[cur].buz)L.innerHTML='<p>Rien à préparer. Pendant cette série, lancez une playlist dans votre appli de musique. Le premier qui buzze répond à voix haute et vous validez.</p>';
+    L.onchange=async e=>{const f=e.target.files?.[0];if(!f)return;const i=+e.target.closest('.q').dataset.i,q=Q[i],id=rnd(12);
+      try{await sons(s=>s.put(f,id));if(q.a)sons(s=>s.delete(q.a)).catch(()=>{});q.a=id;q.fn=f.name.slice(0,60);q.dep=0;sauver();liste()}catch{$(`#q${i}m`).textContent='Ce navigateur n’a pas pu garder le fichier.'}};
+    L.oninput=e=>{const q=Q[e.target.closest('.q').dataset.i],f=e.target.dataset.f;if(f=='t')q.t=e.target.value;if(f=='o')q.o[e.target.dataset.j]=e.target.value;if(f=='b')q.b=+e.target.value;if(f=='d')q.d=+e.target.value;if(f=='dep')q.dep=Math.max(0,+e.target.value||0);if(f=='a')return;if(f=='l'){const v=e.target.value.trim().split('?')[0];q.l=lienOk(v)?v:'';e.target.setCustomValidity(v&&!q.l?'Collez un lien open.spotify.com':'');if(v&&!q.l)$(`#${e.target.closest('.q').querySelector('[role=status]').id}`).textContent='Ce lien Spotify n’est pas valable.';else e.target.closest('.q').querySelector('[role=status]').textContent=''}if(f=='w')q.w=e.target.value.trim()||1;sauver();choix()};
+    L.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const i=+e.target.closest('.q').dataset.i,q=Q[i];if(a=='st')return arret();if(a=='ec')return jouer(q).catch(()=>{$(`#q${i}m`).textContent='Lecture impossible.'});arret();if(a=='rm'||a=='del'&&q.a){sons(s=>s.delete(q.a)).catch(()=>{});delete q.a;delete q.fn}if(a=='rm');else if(a=='del')Q.splice(i,1);else[Q[i-1],Q[i]]=[Q[i],Q[i-1]];sauver();choix();liste()};
+  }
+
+  async function ouvrir(){
+    arret();try{audio()}catch{}
+    if(quiz.choix.length!==NS){$('#msg').textContent='Choisissez 5 thèmes pour lancer la partie.';return}
+    const court=quiz.choix.find(c=>!pret(theme(c.t),c.n));
+    if(court){$('#msg').textContent=`Le thème « ${theme(court.t).nom} » n’a pas assez de questions pour le niveau ${NIV[court.n].toLowerCase()}.`;return}
+    $('#open').disabled=true;$('#open').textContent='Connexion…';
+    for(const k in RELAIS){
+      const c=link(RELAIS[k]);
+      const ok=await new Promise(r=>{c.once('connect',()=>r(true));setTimeout(()=>r(false),8000)});
+      if(ok){S={code:k+rnd(5),titre:quiz.titre.trim()||'Quiz',duree:quiz.duree,ph:'salon',i:-1,k:0,J:{}};composer(quiz.choix);brancher(c);garder();dessiner();return}
+      c.end(true);
+    }
+    $('#open').disabled=false;$('#open').textContent='Ouvrir la salle';
+    $('#msg').textContent='Connexion impossible. Vérifiez internet ou essayez un autre réseau, puis recommencez.';
+  }
+  function brancher(c){
+    net=c;veille();const T=base(S.code);
+    const sub=()=>{off('');net.subscribe(T+'/p/+',{qos:1});diffuser()};
+    if(c.connected)sub();
+    c.on('connect',()=>S&&sub());c.on('close',()=>S&&off('Connexion perdue, nouvelle tentative…'));
+    c.on('message',(t,b)=>{const m=lire(b),id=t.split('/').pop();if(S&&m&&/^[A-Z0-9]{12}$/.test(id))recu(id,m)});
+    let n=0;tick=horloge(250,()=>{
+      if(!S)return;
+      if(S.ph=='question'&&reste()<=0)reveler();
+      if(!(++n%16))diffuser();else if(sale&&!(n%2))diffTele();
+      const ok=Date.now()-tele<15000;if(ok!==teleOk){teleOk=ok;pied()}
+    });
+  }
+  let sale=false;
+  // les mélodies sortent sur la télé si son haut-parleur est activé, sinon ici ; vos fichiers sortent toujours ici
+  const surTele=q=>teleSon&&Date.now()-tele<15000&&!q.a;
+  function son(){const q=S.qs[S.i],e=$('#mson');if(surTele(q)){arret();return}
+    jouer(q).then(()=>{if(AC?.state==='suspended'&&q.m)throw 0}).catch(x=>{if(e?.isConnected)e.textContent=x?.message==='absent'?'Fichier introuvable dans ce navigateur.':'Touchez « Réécouter » pour lancer le son.'})}
+
+  function etatTele(){
+    const e=etat(),q=S.qs[S.i];e.code=S.code;e.series=S.series.map((n,i)=>[n,S.niv[i]]);
+    if(S.ph=='salon')e.noms=J().slice(-60).map(j=>j.p);else e.top=classement().slice(0,10).map(j=>[j.p,j.s,rang(j.s)]);
+    if(S.ph=='question'){e.rep=nb(S.i);if(q.m&&!q.a){e.m=q.m;e.rj=rejoue}}
+    if(S.ph=='reponse'){e.z=q.z;e.gain=S.gain;e.t=q.t;e.o=q.o;e.b=q.b;e.v=q.o.map((_,k)=>J().filter(j=>j.r[S.i]?.[0]===k).length)}
+    return e;
+  }
+  function diffTele(){sale=false;if(S&&net?.connected&&Date.now()-tele<60000)net.publish(base(S.code)+'/tv',JSON.stringify(etatTele()))}
+  function pied(){let p=$('#pied');if(!S)return;if(!p){p=document.createElement('p');p.id='pied';app.append(p)}p.innerHTML=window.AppTele&&!teleOk&&S.ph!='salon'?'<button id="etv2">Envoyer sur la télé</button> ':'';if($('#etv2'))$('#etv2').onclick=()=>window.AppTele.envoyer(S.code);p.append(`Salle ${S.code}. ${teleOk?(teleSon?'Écran télé connecté, son activé.':'Écran télé connecté, son coupé.'):'Aucun écran télé connecté.'}`)}
+  const J=()=>Object.values(S.J);
+  const nb=q=>J().filter(j=>j.r[q]).length;
+  const envoyer=(id,m)=>net.publish(base(S.code)+'/u/'+id,JSON.stringify(m),{qos:1});
+  function etat(){
+    const e={ph:S.ph,titre:S.titre,i:S.i,k:S.k,ns:NS,nq:NQ,nom:S.series[S.k],niv:S.niv[S.k],nb:J().length};
+    if(S.ph=='question'){const q=S.qs[S.i];e.t=q.t;e.o=q.o;e.snd=!!(q.a||q.m||q.z||q.w);e.reste=reste();e.duree=S.dq;if(q.z){e.z=1;e.bz=S.bz?.nom||'';e.out=S.out}}
+    return e;
+  }
+  function diffuser(){if(S&&net?.connected)net.publish(base(S.code)+'/h',JSON.stringify(etat()));diffTele()}
+  const classement=()=>Object.entries(S.J).map(([id,j])=>({id,...j})).sort((a,b)=>b.s-a.s);
+  const rang=s=>1+J().filter(j=>j.s>s).length;
+  function bilan(id){
+    const j=S.J[id],r=j.r[S.i];
+    envoyer(id,{k:'bilan',i:S.i,ph:S.ph,ok:!!r&&r[0]===S.qs[S.i].b,rep:!!r,g:r?r[1]:0,s:j.s,rg:rang(j.s),nb:J().length,b:S.qs[S.i].o[S.qs[S.i].b],z:S.qs[S.i].z,gain:S.gain});
+  }
+  function recu(id,m){
+    if(m.k=='tv'){tele=Date.now();if(teleSon!==!!m.son){teleSon=!!m.son;pied()}if(!teleOk){teleOk=true;pied()}return diffTele()}
+    let j=S.J[id];
+    if(m.k=='salut'){
+      if(!j){
+        if(J().length>=300)return envoyer(id,{k:'plein'});
+        const p=String(m.p||'').replace(/\s+/g,' ').trim().slice(0,16)||'Joueur';
+        let nom=p,x=2;while(J().some(y=>y.p.toLowerCase()==nom.toLowerCase()))nom=p+' '+x++;
+        j=S.J[id]={p:nom,s:0,r:{}};garder();if(S.ph=='salon')joueurs();else if(S.ph=='question'&&!S.qs[S.i].z)compte();
+      }
+      envoyer(id,{k:'ok',p:j.p,r:j.r[S.i]?.[0]??null,i:S.i});
+      net.publish(base(S.code)+'/u/'+id,JSON.stringify({k:'etat',e:etat()}),{qos:1});
+      if(['serie','reponse','fin'].includes(S.ph)&&S.i>=0)bilan(id);
+    }
+    if(m.k=='buz'&&j&&m.i===S.i&&S.ph=='question'&&S.qs[S.i].z&&!S.bz&&!S.out.includes(j.p)&&reste()>0){S.bz={reste:reste(),id,nom:j.p};garder();diffuser();dessiner();return}
+    if(m.k=='rep'&&j&&m.i===S.i){
+      if(S.ph=='question'&&!j.r[S.i]&&Number.isInteger(m.r)&&m.r>=0&&m.r<S.qs[S.i].o.length){
+        const reste=Math.max(0,S.fin-Date.now())/(S.duree*1000);
+        j.r[S.i]=[m.r,m.r===S.qs[S.i].b?Math.round(500+500*reste):0];garder();compte();
+      }
+      if(j.r[S.i])envoyer(id,{k:'recu',i:S.i,r:j.r[S.i][0]});
+      if(S.ph=='question'&&nb(S.i)>=J().length)setTimeout(()=>S?.ph=='question'&&nb(S.i)>=J().length&&reveler(),700);
+    }
+  }
+  const reste=()=>S.bz?S.bz.reste:Math.max(0,S.fin-Date.now());
+  // buzzer : ok = points gagnés, 0 = mauvaise réponse
+  function juger(p){
+    const b=S.bz;if(!b||S.ph!='question')return;
+    if(p){if(S.J[b.id])S.J[b.id].r[S.i]=[1,p];S.gain=[b.nom,p];S.bz=null;return reveler()}
+    S.out.push(b.nom);S.fin=Date.now()+b.reste;S.bz=null;garder();
+    if(J().every(j=>S.out.includes(j.p)))return reveler();
+    diffuser();dessiner();
+  }
+  function lancer(){
+    S.i++;S.bz=null;S.out=[];S.gain=null;
+    if(manuel(S.qs[S.i])){arret();S.ph='attente';garder();diffuser();dessiner()}else demarrer();
+  }
+  function demarrer(){S.ph='question';S.dq=1000*(S.qs[S.i].z?Math.max(30,S.duree):S.duree);S.fin=Date.now()+S.dq;garder();diffuser();dessiner();if(S.qs[S.i].a||S.qs[S.i].m)son();else arret()}
+  function reveler(){
+    if(S.ph!='question')return;
+    arret();S.bz=null;S.ph='reponse';J().forEach(j=>j.s+=j.r[S.i]?.[1]||0);garder();diffuser();Object.keys(S.J).forEach(bilan);dessiner();
+  }
+  function serie(k){S.k=k;S.ph='serie';garder();diffuser();if(S.i>=0)Object.keys(S.J).forEach(bilan);dessiner()}
+  function suite(){
+    if(S.ph=='salon'){if(J().length)serie(0)}
+    else if(S.ph=='serie')lancer();
+    else if(S.ph=='attente')demarrer();
+    else if(S.ph=='question')reveler();
+    else if(S.ph=='reponse'){if((S.i+1)%NQ)lancer();else if(S.i+1<S.qs.length)serie(S.k+1);else{S.ph='fin';garder();diffuser();Object.keys(S.J).forEach(bilan);dessiner()}}
+  }
+  function fermer(){arret();net.publish(base(S.code)+'/h','{"ph":"ferme"}',{qos:1});const n=net;setTimeout(()=>n.end(),500);tick();net.publish(base(S.code)+'/tv','{"ph":"ferme"}',{qos:1});S=null;garder();off('');accueil()}
+  function joueurs(){
+    sale=true;    $('#nbj').textContent=J().length?pl(J().length,'joueur')+' dans la salle':'En attente des joueurs…';$('#go').disabled=!J().length;
+    $('#ppl').innerHTML=Object.entries(S.J).map(([id,j])=>`<button data-id="${id}" title="Retirer ce joueur">${esc(j.p)}</button>`).join('');
+  }
+  function compte(){sale=true;const e=$('#cpt');if(e)e.textContent=nb(S.i)+' / '+J().length+' réponses'}
+  const podium=n=>`<ol class="rank">${classement().slice(0,n).map(j=>`<li><span>${rang(j.s)}</span><span class="n">${esc(j.p)}</span><span>${pts(j.s)}</span></li>`).join('')}</ol>`;
+  function dessiner(){
+    app.className='host';const q=S.qs[S.i],ou=`Série ${S.k+1}, ${esc(S.series[S.k])} : question ${S.i%NQ+1} sur ${NQ}`;
+    const adresse=adr()+'#'+S.code;
+    if(S.ph=='salon'){
+      app.innerHTML=`<section class="lobby"><div class="qr">${qrSvg(adresse)}<p>${esc(adresse)}</p></div>
+        <div style="display:grid;gap:16px"><h1>${esc(S.titre)}</h1><p>Scannez le QR code avec l’appareil photo de votre téléphone, puis choisissez un pseudo.</p>
+        <div><p>Code de la salle</p><p class="big code">${S.code}</p></div>
+        <div class="row"><button class="go" id="go">Lancer le quiz</button><button id="fin">Fermer la salle</button></div>
+        <div class="tvb"><h2>Afficher sur une télé</h2>${window.AppTele?'<p>Le téléphone et la télé doivent être sur le même Wi-Fi.</p><p><button class="go" id="etv">Envoyer sur la télé</button></p>':/Android/.test(navigator.userAgent)?'<p>Avec l’appli Android, vous pouvez envoyer le quiz sur la télé sans rien taper. <a href="'+(/QuizApp/.test(navigator.userAgent)?'http://nagarack.github.io/quiz/quiz.apk':'quiz.apk')+'">'+(/QuizApp/.test(navigator.userAgent)?'Mettre à jour l’appli':'Installer l’appli')+'</a></p>':''}<p>${window.AppTele?'Sinon, sur':'Sur'} la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>. Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/QuizApp/.test(navigator.userAgent)?'':'Ouvrir l’écran télé'}</a></p></div>
+        <div><h2>5 séries de 10 questions</h2><ol class="prog">${S.series.map((n,i)=>`<li class="c${i%4}">${i+1}. ${esc(n)} (${S.niv[i].toLowerCase()})</li>`).join('')}</ol><button id="autres" style="margin-top:12px">Tirer d’autres thèmes</button></div>
+        <div><h2 id="nbj" aria-live="polite"></h2><div class="ppl" id="ppl"></div></div></div></section>`;
+      joueurs();$('#autres').onclick=()=>{composer(tirer(S.ch.map(c=>c.n),S.ch.map(c=>c.t),S.ch.map(c=>musical(theme(c.t)))));garder();dessiner()};
+      $('#ppl').onclick=e=>{const id=e.target.dataset.id;if(id){delete S.J[id];garder();envoyer(id,{k:'exclu'});joueurs()}};
+      $('#fin').onclick=fermer;if($('#etv'))$('#etv').onclick=()=>window.AppTele.envoyer(S.code);
+    }
+    if(S.ph=='serie'){
+      app.innerHTML=`<div class="row"><b>Série ${S.k+1} sur ${NS}</b><button class="go sp" id="go">Commencer la série</button></div>
+        <div class="intro c${S.k%4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.qs[S.k*NQ].z||manuel(S.qs[S.k*NQ])?'<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>'+(S.qs[S.k*NQ].z||S.pl?.[S.k]?'<p style="margin-top:16px"><a class="spo" href="'+esc(S.pl?.[S.k]||'https://open.spotify.com/')+'" target="_blank" rel="noopener">'+(S.pl?.[S.k]?'Ouvrir la playlist':'Ouvrir Spotify')+'</a></p>':''):''}</div>${S.k?`<h2>Classement après ${pl(S.k,'série')}</h2>${podium(5)}`:''}`;
+    }
+    if(S.ph=='attente'){
+      const t=aLancer(q);
+      app.innerHTML=`<b>${ou}</b><div class="lan"><p>Prochain morceau</p><h1>${esc(t)}</h1><a class="spo" id="spo" href="${esc(lien(q,t))}" target="_blank" rel="noopener">Ouvrir dans Spotify</a><p>Lancez la lecture, puis revenez ici : le chrono démarre à votre retour.</p></div>
+        <div class="row"><button id="go">La musique joue déjà, lancer le chrono</button></div><p>Seule cette page montre le titre. Ne l’affichez pas sur la télé.</p>`;
+      $('#spo').onclick=()=>{parti=S.i;cache=document.hidden};
+    }
+    if(S.ph=='question'){
+      app.innerHTML=`<div class="row"><b>${ou}</b><b id="cpt" class="sp"></b></div><div class="bar"><i id="tps"></i></div>
+        <h1 class="ask">${q.z?(S.bz?esc(S.bz.nom)+' a buzzé':'Lancez un titre, puis attendez le buzzer'):esc(q.t)}</h1>${q.z&&S.bz?'<p>Mettez la musique en pause et écoutez la réponse.</p><div class="jug"><button data-p="1000" class="c2">Titre et artiste<br>1 000 points</button><button data-p="500" class="c1">Un seul des deux<br>500 points</button><button data-p="0" class="c0">Faux<br>Les autres continuent</button></div>':''}<div class="ans">${q.o.map((o,k)=>`<div class="a c${k}">${FORMES[k]}<span>${esc(o)}</span></div>`).join('')}</div>
+        <div class="row"><b class="big" id="sec" style="font-size:32px"></b>${q.a||q.m?'<button id="rj">Réécouter</button><span id="mson" role="status"></span>':''}<button class="sp" id="go">${q.z?'Personne ne trouve':'Voir la réponse'}</button></div>`;
+      if($('#rj'))$('#rj').onclick=()=>{$('#mson').textContent='';if(surTele(q)){rejoue++;diffTele()}else son()};
+      if($('.jug'))$('.jug').onclick=e=>{const b=e.target.closest('button');if(b)juger(+b.dataset.p)};
+      if(q.z)$('#cpt').textContent=S.out.length?'Éliminés : '+S.out.join(', '):'';else compte();const moi=S.i;
+      const t=setInterval(()=>{if(!S||S.ph!='question'||S.i!==moi)return clearInterval(t);
+        const r=reste();if(!$('#tps'))return clearInterval(t);$('#tps').style.transform=`scaleX(${r/S.dq})`;$('#sec').textContent=Math.ceil(r/1000)+' s';
+        if(!r){clearInterval(t);reveler()}},100);
+    }
+    if(S.ph=='reponse'){
+      const v=q.o.map((_,k)=>J().filter(j=>j.r[S.i]?.[0]===k).length);
+      app.innerHTML=`<div class="row"><b>${ou}</b><button class="go sp" id="go">${S.i+1<S.qs.length?((S.i+1)%NQ?'Question suivante':'Série suivante'):'Voir le podium'}</button></div><h1>${q.z?gagne(S.gain):esc(q.t)}</h1>
+        <div class="ans">${q.o.map((o,k)=>`<div class="a c${k} ${k===q.b?'ok':'no'}">${FORMES[k]}<span>${esc(o)}</span><b>${v[k]}</b></div>`).join('')}</div>
+        <h2>Classement</h2>${podium(5)}`;
+    }
+    if(S.ph=='fin'){
+      const p=classement().filter(j=>rang(j.s)==1).map(j=>j.p);
+      app.innerHTML=`<h1>${p.length>1?'Égalité : ':'Victoire de '}${esc(p.join(', '))}</h1>${podium(10)}
+        <div class="row"><button class="go" id="re">Rejouer avec d’autres thèmes</button><button id="fin">Fermer la salle</button></div>`;
+      $('#fin').onclick=fermer;
+      $('#re').onclick=()=>{S.ph='salon';S.i=-1;S.k=0;S.vus=[...(S.vus||[]),...S.ch.map(c=>c.t)];if(S.vus.length+NS>quiz.themes.length)S.vus=S.ch.map(c=>c.t);composer(tirer(S.ch.map(c=>c.n),S.vus,S.ch.map(c=>musical(theme(c.t)))));J().forEach(j=>{j.s=0;j.r={}});garder();diffuser();dessiner()};
+    }
+    pied();if($('#go'))$('#go').onclick=suite;scrollTo(0,0);
+  }
+  // retour depuis Spotify : le chrono part tout seul
+  const retour=()=>{if(document.hidden||!document.hasFocus()){cache=true;return}
+    if(cache&&S?.ph=='attente'&&parti===S.i){const n=S.i;parti=-1;cache=false;setTimeout(()=>{if(S?.ph=='attente'&&S.i===n)demarrer()},700)}};
+  document.addEventListener('visibilitychange',retour);addEventListener('blur',()=>{cache=true});addEventListener('focus',retour);
+  addEventListener('keydown',e=>{if(S&&e.key=='ArrowRight'&&!e.repeat)suite()});
+  if(S&&RELAIS[S.code[0]]){brancher(link(RELAIS[S.code[0]]));dessiner()}else accueil();
+}
+
+/* ================= JOUEUR ================= */
+function joueur(code){
+  const K='qz_j_'+code;let M=mem.get(LS,K)||{id:rnd(12),p:''},E=null,B=null,choix=null,confirme=false,vu=0,dans=false,vue='',net=null,fini=false,fin=0;
+  const T=base(code),pub=m=>net?.connected&&net.publish(T+'/p/'+M.id,JSON.stringify(m),{qos:1});
+  const carte=h=>{app.className='';app.innerHTML=`<section class="ph">${h}</section>`};
+  function entree(msg=''){
+    vue='';carte(`<h1>Rejoindre le quiz</h1><form id="f" style="display:grid;gap:14px"><label for="pseudo">Votre pseudo</label><input id="pseudo" maxlength="16" autocomplete="off" required style="text-align:center;font-size:22px;min-height:60px"><button class="go">Entrer</button></form><p role="alert">${msg||'Votre pseudo sera visible par tous.'}</p>`);
+    $('#pseudo').value=M.p;
+    $('#f').onsubmit=e=>{e.preventDefault();const p=$('#pseudo').value.trim();if(!p)return;M.p=p;mem.set(LS,K,M);entrer()};
+  }
+  function entrer(){
+    fini=false;dans=false;carte('<h1>Connexion à la salle…</h1><p id="att" role="status"></p>');
+    setTimeout(()=>{if(!dans&&$('#att'))$('#att').textContent='Pas encore de réponse. Vérifiez que la salle est toujours ouverte.'},9000);
+    if(net){pub({k:'salut',p:M.p});return}
+    net=link(RELAIS[code[0]]);
+    net.on('connect',()=>net.subscribe([T+'/h',T+'/u/'+M.id],{qos:1},()=>pub({k:'salut',p:M.p})));
+    net.on('message',(t,b)=>{const m=lire(b);if(!m||fini)return;vu=Date.now();if(t==T+'/h'){if(m.ph=='ferme'){fini=true;off('');carte('<h1>La salle est fermée</h1><p>Merci d’avoir joué.</p>')}else if(dans)maj(m)}else prive(m)});
+    setInterval(()=>{
+      if(fini)return;
+      if(!dans)pub({k:'salut',p:M.p});
+      else if(choix!==null&&!confirme&&E?.ph=='question')pub({k:'rep',i:E.i,r:choix});
+      else if((['reponse','fin'].includes(E?.ph)||E?.ph=='serie'&&E.i>=0)&&(!B||B.i!==E.i||B.ph!==E.ph))pub({k:'salut',p:M.p});
+      off(dans&&(!net.connected||Date.now()-vu>20000)?'Connexion interrompue, nouvelle tentative…':'');
+    },2500);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dans&&!fini)pub({k:'salut',p:M.p})});
+  }
+  function prive(m){
+    if(m.k=='ok'){dans=true;M.nom=String(m.p);if(m.r!==null&&m.r!==undefined){choix=m.r;confirme=true;if(E)E.i=m.i}else if(E?.i!==m.i){choix=null;confirme=false}}
+    if(m.k=='etat'&&m.e)maj(m.e,true);
+    if(m.k=='recu'&&E&&m.i===E.i){choix=m.r;confirme=true;vue='';peindre()}
+    if(m.k=='bilan'){B=m;vue='';peindre()}
+    if(m.k=='exclu'){fini=true;off('');M.id=rnd(12);mem.set(LS,K,null);carte('<h1>Vous avez quitté la salle</h1><p>L’animateur vous a retiré du quiz.</p>')}
+    if(m.k=='plein'){fini=true;off('');carte('<h1>La salle est complète</h1>')}
+  }
+  function maj(e,init){if(e.ph=='question'){const f=Date.now()+(+e.reste||0);if(!E||E.i!==e.i||E.ph!=='question'||Math.abs(f-fin)>700)fin=f}if(E&&e.i!==E.i&&!init){choix=null;confirme=false}if(e.ph=='salon'){choix=null;confirme=false;B=null}E=e;peindre()}
+  function peindre(){
+    if(!E||!dans)return;
+    const v=[E.ph,E.i,E.k,E.bz,E.out,choix,confirme,B?.i,B?.ph].join();if(v===vue)return;vue=v;
+    if(E.ph=='salon')return carte(`<h1>C’est bon, ${esc(M.nom)} !</h1><p>Regardez l’écran, le quiz va bientôt commencer.</p>`);
+    if(E.ph=='serie')return carte(`<div class="res c${+E.k%4}"><b>Série ${+E.k+1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><span>${esc(nivTxt(E.niv))}</span></div>${B&&E.i>=0?`<h2>${+B.rg}${B.rg==1?'er':'e'} sur ${+B.nb}</h2><p>${pts(+B.s)}</p>`:'<p>Préparez-vous.</p>'}`);
+    if(E.ph=='attente')return carte(`<div class="res c${+E.k%4}"><b>Titre ${+E.i%+E.nq+1} sur ${+E.nq}</b><span class="big">Tendez l’oreille</span></div><p>Les réponses s’affichent dès que la musique démarre.</p>`);
+    if(E.ph=='question'&&E.z){
+      const moi=E.bz===M.nom,ex=Array.isArray(E.out)&&E.out.includes(M.nom);
+      carte(`<div class="row"><b>Série ${+E.k+1}, titre ${+E.i%+E.nq+1} sur ${+E.nq}</b><b class="sp" id="sec"></b></div><div class="bar"><i id="tps"></i></div>${moi?'<div class="res c2"><span class="big">À vous !</span><b>Donnez le titre et l’artiste à voix haute.</b></div>':E.bz?`<div class="res c1"><span class="big">${esc(E.bz)} a buzzé</span><b>On écoute sa réponse.</b></div>`:ex?'<div class="res c0"><span class="big">Raté</span><b>Vous pourrez buzzer au prochain titre.</b></div>':'<button id="bz">Buzzer</button><p>Le premier qui buzze répond à voix haute.</p>'}`);
+      if($('#bz'))$('#bz').onclick=()=>{pub({k:'buz',i:E.i});navigator.vibrate?.(60)};
+      return;
+    }
+    if(E.ph=='question'){
+      if(choix!==null)return carte(`<div class="res c${choix}"><span style="font-size:64px;line-height:1">${FORMES[choix]||''}</span><span class="big">${confirme?'Réponse envoyée':'Envoi…'}</span><b>${esc(E.o?.[choix]??'')}</b></div><div class="bar"><i id="tps"></i></div><p>On attend les autres joueurs. <b id="sec"></b></p>`);
+      app.className='pq';
+      app.innerHTML=`<div class="row"><b>Série ${+E.k+1}, question ${+E.i%+E.nq+1} sur ${+E.nq}</b><b class="sp" id="sec"></b></div><div class="bar"><i id="tps"></i></div><h2>${esc(E.t)}</h2><div class="ans">${(E.o||[]).slice(0,4).map((o,k)=>`<button class="a c${k}" data-k="${k}">${FORMES[k]}<span>${esc(o)}</span></button>`).join('')}</div>`;
+      $('.ans').onclick=x=>{const b=x.target.closest('.a');if(!b||choix!==null)return;choix=+b.dataset.k;pub({k:'rep',i:E.i,r:choix});navigator.vibrate?.(30);peindre()};
+      return scrollTo(0,0);
+    }
+    if(!B||B.i!==E.i)return carte('<h1>Résultats…</h1>');
+    const place=`${+B.rg}${B.rg==1?'er':'e'} sur ${+B.nb}`;
+    if(E.ph=='fin')return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>`);
+    if(B.z)return carte(`<div class="res" style="background:var(${B.ok?'--c2':'--ink'})"><span class="big">${B.ok?'Bien joué':gagne(B.gain)}</span>${B.ok?`<b>+ ${pts(+B.g)}</b>`:''}</div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
+    carte(`<div class="res" style="background:var(${B.ok?'--c2':B.rep?'--c0':'--ink'})"><span class="big">${B.ok?'Bonne réponse':B.rep?'Raté':'Temps écoulé'}</span><b>${B.ok?'+ '+pts(+B.g):'La réponse était : '+esc(B.b)}</b></div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
+  }
+  setInterval(()=>{const b=$('#tps'),t=$('#sec');if(!b||!E?.duree)return;const r=E.bz?+E.reste:Math.max(0,fin-Date.now());b.style.transform=`scaleX(${Math.min(1,r/E.duree)})`;t.textContent=Math.ceil(r/1000)+' s'},150);
+  entree();
+}
+
+/* ================= ÉCRAN TÉLÉ ================= */
+function ecranTele(code){
+  document.body.classList.add('tele');
+  if(!code){
+    app.innerHTML=`<section class="ph"><h1>Écran télé</h1><form id="f" style="display:grid;gap:14px"><label for="ct">Code de la salle</label><input id="ct" maxlength="6" autocomplete="off" autocapitalize="characters" required style="text-align:center;font-size:32px;min-height:72px;text-transform:uppercase"><button class="go">Afficher le quiz</button></form><p id="er" role="alert">Le code est affiché sur l’écran de l’animateur.</p></section>`;
+    $('#ct').focus();
+    $('#f').onsubmit=e=>{e.preventDefault();const c=$('#ct').value.trim().toUpperCase();if(!bonCode(c))return $('#er').textContent='Ce code n’est pas valable. Il contient 6 lettres et chiffres.';location.hash='tv'+c};
+    return;
+  }
+  const T=base(code),id=rnd(12);let E=null,vue='',fin=0,vu=Date.now(),fini=false,sonOk=false,joue='';
+  app.innerHTML='<section class="ph"><h1>Connexion à la salle…</h1><p id="att"></p></section>';veille();
+  const net=link(RELAIS[code[0]]),ping=()=>!fini&&net.connected&&net.publish(T+'/p/'+id,JSON.stringify({k:'tv',son:sonOk}));
+  net.on('connect',()=>net.subscribe(T+'/tv',{qos:1},ping));
+  net.on('message',(t,b)=>{const m=lire(b);if(!m||fini)return;vu=Date.now();
+    if(m.ph=='ferme'){fini=true;off('');app.innerHTML='<section class="ph"><h1>Merci d’avoir joué</h1></section>';return}
+    if(m.ph=='question'){const f=Date.now()+(+m.reste||0);if(!E||E.i!==m.i||E.ph!=='question'||Math.abs(f-fin)>700)fin=f}
+    E=m;dessin()});
+  setInterval(()=>{ping();const mort=!fini&&Date.now()-vu>15000;if(E)off(mort?'Connexion interrompue, nouvelle tentative…':'');else if(mort&&$('#att'))$('#att').textContent='Pas de réponse. Vérifiez le code et que la salle est ouverte.'},5000);
+  setInterval(()=>{const c=$('#ch');if(!c||!E?.duree)return;const r=E.bz?+E.reste:Math.max(0,fin-Date.now()),s=Math.ceil(r/1000);$('#chn').textContent=s;$('#chc').style.strokeDashoffset=100-100*Math.min(1,r/E.duree);c.classList.toggle('vite',s<=5)},100);
+  const L=x=>Array.isArray(x)?x:[];
+  const top=n=>`<ol class="rank">${L(E.top).slice(0,n).map(j=>`<li><span>${+j[2]}</span><span class="n">${esc(j[0])}</span><span>${pts(+j[1])}</span></li>`).join('')}</ol>`;
+  const rep=()=>`<div class="ans">${L(E.o).slice(0,4).map((o,k)=>`<div class="a c${k} ${E.ph=='reponse'?k===E.b?'ok':'no':''}">${FORMES[k]}<span>${esc(o)}</span>${E.ph=='reponse'?`<b>${+L(E.v)[k]||0}</b>`:''}</div>`).join('')}</div>`;
+  const ou=()=>`Série ${+E.k+1}, ${esc(E.nom)} : question ${+E.i%+E.nq+1} sur ${+E.nq}`;
+  function musique(){
+    const c=E.ph=='question'&&E.m?E.i+'/'+E.k+'/'+E.rj:'';if(c===joue)return;joue=c;
+    if(!c)arret();else if(sonOk)melodie(E.m);
+  }
+  try{const a=audio();a.resume().then(()=>{if(a.state==='running'){sonOk=true;ping();const b=$('#as');if(b){b.textContent='Son activé';b.disabled=true}}},()=>{})}catch{}
+  const act=()=>{try{const a=audio();sonOk=true;ping();a.resume().then(()=>{if(E?.ph=='salon')melodie('200 C5 E5 G5:2');setTimeout(()=>E?.ph=='salon'&&arret(),1400)});const b=$('#as');if(b){b.textContent='Son activé';b.disabled=true}}catch{}};
+  function dessin(){
+    musique();
+    const v=[E.ph,E.i,E.k,E.bz,E.out,E.ph=='salon'?JSON.stringify([E.series,E.noms,E.nb]):''].join();
+    if(E.ph=='question'&&!E.z&&$('#nr'))$('#nr').textContent=`${+E.rep} / ${+E.nb} réponses`;
+    if(v===vue)return;vue=v;
+    if(E.ph=='salon'){
+      app.innerHTML=`<section class="tl"><div class="qr">${qrSvg(adr()+'#'+code)}<p>${esc(adr()+'#'+code)}</p></div><div><h1>${esc(E.titre)}</h1><p>Scannez le QR code avec votre téléphone, puis choisissez un pseudo.</p>
+        <ol class="prog">${L(E.series).map((x,i)=>`<li class="c${i%4}">${i+1}. ${esc(x[0])}</li>`).join('')}</ol>
+        <h2>${+E.nb?pl(+E.nb,'joueur')+' dans la salle':'En attente des joueurs…'}</h2><div class="noms">${L(E.noms).slice(-24).map(n=>`<span>${esc(n)}</span>`).join('')}</div>
+        <div class="row"><button id="as" ${sonOk?'disabled':''}>${sonOk?'Son activé':'Activer le son'}</button><button id="pe">Plein écran</button></div></div></section>`;$('#as').onclick=act;
+      $('#pe').onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{});
+    }else if(E.ph=='serie'){
+      app.innerHTML=`<section class="ts c${+E.k%4}"><b>Série ${+E.k+1} sur ${+E.ns}</b><h1>${esc(E.nom)}</h1><b>${esc(nivTxt(E.niv))}</b></section>${+E.k?top(3):''}`;
+    }else if(E.ph=='attente'){
+      app.innerHTML=`<section class="ts c${+E.k%4}"><b>${esc(E.nom)}, titre ${+E.i%+E.nq+1} sur ${+E.nq}</b><h1>Tendez l’oreille</h1></section>`;
+    }else if(E.ph=='question'){
+      app.innerHTML=`<div class="row"><b>${ou()}</b><b class="sp" id="nr">${E.z?(L(E.out).length?'Éliminés : '+L(E.out).map(esc).join(', '):''):`${+E.rep} / ${+E.nb} réponses`}</b></div>
+        <section class="tq"><div>${E.snd?`<div class="eq" aria-hidden="true">${'<i></i>'.repeat(9)}</div>`:''}<h1>${esc(E.t)}</h1></div><div id="ch" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle id="chc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="chn"></span></div></section>${E.z?`<div class="tb ${E.bz?'c2':''}">${E.bz?esc(E.bz)+' a buzzé !':'Buzzez sur votre téléphone'}</div>`:rep()}`;
+    }else if(E.ph=='reponse'){
+      app.innerHTML=`<b>${ou()}</b>${E.z?`<div class="tb ${E.gain?'c2':''}">${gagne(E.gain)}</div>`:`<h1 class="tr">${esc(E.t)}</h1>${rep()}`}${top(5)}`;
+    }else if(E.ph=='fin'){
+      const p=L(E.top).filter(j=>j[2]==1).map(j=>j[0]);
+      app.innerHTML=`<h1>${p.length>1?'Égalité : ':'Victoire de '}${esc(p.join(', '))}</h1><section class="pod">${[1,0,2].map(i=>{const j=L(E.top)[i];return j?`<div class="p${i}"><b class="n">${esc(j[0])}</b><span>${pts(+j[1])}</span><i class="big c${i}">${+j[2]}</i></div>`:'<div></div>'}).join('')}</section>`;
+    }
+  }
+}
+
+addEventListener('hashchange',()=>location.reload());
+const bonCode=c=>/^[A-Z0-9]{6}$/.test(c)&&!!RELAIS[c[0]];
+const code=location.hash.slice(1).toUpperCase();
+const tv=/^TV(.*)$/.exec(code);
+if(!code)animateur();
+else if(tv&&(!tv[1]||bonCode(tv[1])))ecranTele(tv[1]);
+else if(bonCode(code))joueur(code);
+else app.innerHTML='<section class="ph"><h1>Code de salle inconnu</h1><p>Scannez à nouveau le QR code affiché à l’écran.</p></section>';
+}
+</script></body></html>
