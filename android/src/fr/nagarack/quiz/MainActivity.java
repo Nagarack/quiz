@@ -21,15 +21,20 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Affiche le quiz en ligne et ouvre les autres liens (Spotify) dans leur appli. */
 public class MainActivity extends Activity {
@@ -56,7 +61,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " QuizApp/6");
+        s.setUserAgentString(s.getUserAgentString() + " QuizApp/7");
         web.addJavascriptInterface(new Pont(), "AppTele");
         ecrans = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
@@ -65,6 +70,30 @@ public class MainActivity extends Activity {
             public void onDisplayRemoved(int id) { if (ecran != null && ecran.getDisplay().getDisplayId() == id) { ecran.dismiss(); ecran = null; } }
         }, null);
         web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String a = r.getUrl().toString();
+                if (!a.startsWith(SITE + "pc/")) return null;
+                Map<String, String> t = new HashMap<String, String>();
+                t.put("Cache-Control", "no-store");
+                try {
+                    String m = null, au = null, co = null;
+                    for (Map.Entry<String, String> e : r.getRequestHeaders().entrySet()) {
+                        if (e.getKey().equalsIgnoreCase("X-Methode")) m = e.getValue();
+                        if (e.getKey().equalsIgnoreCase("X-Autorisation")) au = e.getValue();
+                        if (e.getKey().equalsIgnoreCase("X-Corps")) co = e.getValue();
+                    }
+                    String u = new String(Base64.decode(a.substring((SITE + "pc/").length()), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING), "UTF-8");
+                    HttpURLConnection c = Relais.ouvrir(u, m, au, co == null ? null : Base64.decode(co, Base64.NO_WRAP));
+                    int n = c.getResponseCode();
+                    if (n >= 300 && n < 400) n = 502;
+                    InputStream i = n >= 400 ? c.getErrorStream() : c.getInputStream();
+                    if (i == null) i = new ByteArrayInputStream(new byte[0]);
+                    String y = c.getContentType();
+                    return new WebResourceResponse(y == null ? "application/octet-stream" : y.split(";")[0].trim(), "utf-8", n, "PC", t, i);
+                } catch (Exception e) {
+                    return new WebResourceResponse("text/plain", "utf-8", 504, "PC injoignable", t, new ByteArrayInputStream(new byte[0]));
+                }
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String adresse) {
                 Uri u = Uri.parse(adresse);
                 if (adresse.startsWith(SITE)) return false;

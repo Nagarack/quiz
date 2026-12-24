@@ -75,6 +75,7 @@ svg.s{width:1.1em;height:1.1em;fill:currentColor;flex:none}
 .pod{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;align-items:end;max-width:1500px;width:100%;margin:auto}.pod div{display:grid;gap:1vh;text-align:center;overflow-wrap:anywhere}.pod .n{font-size:max(20px,4.4vh)}.pod i{font-style:normal;color:#fff;border-radius:2vh 2vh 0 0;padding-top:2vh;font-size:9vh}.p0 i{height:26vh}.p1 i{height:20vh}.p2 i{height:14vh}
 @media(max-aspect-ratio:1/1){.tele #app{height:auto;min-height:100%;overflow:visible}.tl{grid-template-columns:minmax(0,1fr)}.tl .qr svg,.tl .qr p{width:100%;max-width:none;height:auto}}
 [hidden]{display:none!important}
+.cit{font-style:italic;font-size:1.15em;font-weight:600;text-align:center;overflow-wrap:anywhere}.tele .cit{font-size:max(18px,3.4vh);text-align:left}.pcs{display:grid;gap:12px}.pcs .carte{background:#eee7d2;border-radius:14px;padding:14px;display:grid;gap:10px;justify-items:start}.pcs .carte label{width:100%}.pcs .cl{background:var(--paper)}.res1{border-top:1px solid #17131f55;padding:10px 0;display:grid;gap:6px;width:100%}
 .dem{border-top:1px solid #17131f55;margin-top:12px;padding-top:8px}.dem summary{cursor:pointer;font-weight:700;min-height:40px;line-height:40px}.dem>div{display:grid;gap:12px;justify-items:start}.dem label,.dem textarea{width:100%}.dem textarea{font:15px/1.4 ui-monospace,monospace;min-height:96px;border:2px solid var(--ink);border-radius:10px;padding:10px;background:#fff;color:inherit}.dem ol{margin:0;padding-left:22px;display:grid;gap:6px}.dem small{font-size:14px}.dem [data-x]{min-height:52px}
 .host{padding-bottom:120px!important}#cmd{position:fixed;left:0;right:0;bottom:0;z-index:1;display:flex;gap:10px;justify-content:center;background:var(--bg);border-top:3px solid var(--ink);padding:12px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}#cmd button{flex:1 1 0;max-width:620px;margin:0;min-height:60px}.host~#off{top:12px;bottom:auto}
 .tabs{display:flex;gap:8px;position:sticky;top:0;z-index:1;background:var(--bg);padding:8px 0}.tabs button{flex:1 1 0;padding:10px 6px}.tabs [aria-selected=true]{background:var(--ink);color:#fff}
@@ -1230,7 +1231,7 @@ function melodie(m){
 }
 const sons=f=>new Promise((ok,ko)=>{const r=indexedDB.open('quizdirect',1);r.onupgradeneeded=()=>r.result.createObjectStore('sons');r.onerror=()=>ko(r.error);r.onsuccess=()=>{const t=r.result.transaction('sons','readwrite'),q=f(t.objectStore('sons'));t.oncomplete=()=>{ok(q.result);r.result.close()};t.onerror=t.onabort=()=>{ko(t.error);r.result.close()}}});
 async function fichier(id,debut){
-  arret();let stop=false;arret=()=>{stop=true};const b=await sons(s=>s.get(id));if(!b)throw Error('absent');if(stop)return;
+  arret();let stop=false;arret=()=>{stop=true};let b;if(distant(id)){b=new Blob([await clipDistant(id,debut,DUREE)],{type:'audio/wav'});debut=0}else b=await sons(s=>s.get(id));if(!b)throw Error('absent');if(stop)return;
   const u=URL.createObjectURL(b),a=new Audio(u);a.currentTime=+debut||0;a.onloadedmetadata=()=>{if(a.duration<debut+10)a.currentTime=0};arret=()=>{a.pause();URL.revokeObjectURL(u);arret=()=>{}};await a.play();
 }
 const jouer=q=>q.a?fichier(q.a,q.dep):q.m?(melodie(q.m),Promise.resolve()):Promise.resolve();
@@ -1419,6 +1420,7 @@ function etiquetteDe(nom,e){
 }
 // extrait mono en WAV, assez léger pour partir vers la télé par le Wi-Fi
 async function extrait(id,debut,duree){
+  if(distant(id))return clipDistant(id,debut,duree);
   const f=await sons(s=>s.get(id));if(!f)throw Error('absent');const D=24000;
   const b=await new OfflineAudioContext(1,1,D).decodeAudioData(await new Response(f).arrayBuffer());
   const d=b.duration<debut+10?0:Math.floor(debut*D),n=Math.min(b.length-d,Math.ceil(duree*D)),v=new DataView(new ArrayBuffer(44+2*n)),C=Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i));
@@ -1428,6 +1430,97 @@ async function extrait(id,debut,duree){
 }
 // adresses réseau rassemblées avant l'envoi : aucun serveur extérieur, la musique reste sur le Wi-Fi
 const glace=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();setTimeout(ok,1500);pc.addEventListener('icegatheringstatechange',()=>pc.iceGatheringState==='complete'&&ok())});
+
+/* ================= SERVEURS DU PC ================= */
+// Navidrome (musique, API Subsonic) et Jellyfin (films). Lecture seule. Adresse et jetons restent sur cet appareil.
+const PCS=()=>mem.get(LS,'qz_pc')||{},distant=a=>/^(nav|jf):/.test(a||''),relais=()=>/QuizApp\/([7-9]|\d\d)/.test(navigator.userAgent);
+function md5(txt){
+  const b=[...new TextEncoder().encode(txt)],n=b.length*8,K=Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*4294967296)>>>0),R=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
+  b.push(128);while(b.length%64!==56)b.push(0);for(let i=0;i<8;i++)b.push(i<4?n>>>8*i&255:0);
+  let H=[0x67452301,0xefcdab89,0x98badcfe,0x10325476];
+  for(let p=0;p<b.length;p+=64){let [A,B,C,D]=H;for(let i=0;i<64;i++){const r=i>>4,f=[B&C|~B&D,D&B|~D&C,B^C^D,C^(B|~D)][r],g=[i,5*i+1,3*i+5,7*i][r]%16,q=p+4*g,m=b[q]|b[q+1]<<8|b[q+2]<<16|b[q+3]<<24,x=A+f+K[i]+m|0,s=R[4*r+i%4];A=D;D=C;C=B;B=B+(x<<s|x>>>32-s)|0}H=[H[0]+A|0,H[1]+B|0,H[2]+C|0,H[3]+D|0]}
+  return H.map(x=>[0,8,16,24].map(s=>(x>>>s&255).toString(16).padStart(2,'0')).join('')).join('');
+}
+// l'appli Android transmet elle-même la demande au PC ; dans un navigateur, elle part directement
+async function pcFetch(url,o={}){
+  if(relais()){const h={'X-Methode':o.method||'GET'};if(o.auth)h['X-Autorisation']=o.auth;if(o.body)h['X-Corps']=b64(new TextEncoder().encode(o.body));
+    return fetch(adr().replace(/[^/]*$/,'')+'pc/'+b64(new TextEncoder().encode(url)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,''),{headers:h,signal:o.signal})}
+  const h={};if(o.auth)h.Authorization=o.auth;if(o.body)h['Content-Type']='application/json';const p={method:o.method||'GET',headers:h,body:o.body,signal:o.signal};
+  try{return await fetch(url,{...p,targetAddressSpace:/^https?:\/\/(localhost|127\.)/.test(url)?'loopback':'local'})}catch(e){if(o.signal&&o.signal.aborted)throw e;return fetch(url,p)}
+}
+async function pcJson(url,o={},ms=12000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await pcFetch(url,{...o,signal:c.signal});if(!r.ok)throw Error(r.status===401||r.status===403?'refus':'http '+r.status);return await r.json()}finally{clearTimeout(t)}}
+// lit le début d'un flux puis coupe
+async function pcOctets(url,max){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+  try{const r=await pcFetch(url,{signal:c.signal});if(!r.ok)throw Error('http '+r.status);const l=r.body.getReader(),L=[];let n=0;while(n<max){const x=await l.read();if(x.done)break;L.push(x.value);n+=x.value.length}l.cancel().catch(()=>{});return await new Response(new Blob(L)).arrayBuffer()}
+  finally{clearTimeout(t);c.abort()}
+}
+const hoteDe=h=>{h=String(h).trim().replace(/\/+$/,'');return/^https?:\/\//.test(h)?h:'http://'+h};
+const adrPc=(h,port)=>{const u=hoteDe(h);return/^https?:\/\/[^/]+:\d+$/.test(u)?u.replace(/:\d+$/,':'+port):u+':'+port};
+const nav=(f,p={})=>{const n=PCS().nav;return`${n.url}/rest/${f}.view?`+new URLSearchParams({u:n.u,t:n.t,s:n.s,v:'1.16.1',c:'quiz',f:'json',...p})};
+async function navJson(f,p){const r=(await pcJson(nav(f,p)))['subsonic-response'];if(!r||r.status!=='ok')throw Error(r&&r.error&&(r.error.code===40||r.error.code===41)?'refus':'navidrome');return r}
+const jf=(f,p={})=>{const j=PCS().jf;return`${j.url}/${f}?`+new URLSearchParams({ApiKey:j.tok,...p})};
+const jfAuth=()=>{let d=mem.get(LS,'qz_appareil');if(!d)mem.set(LS,'qz_appareil',d='quiz'+rnd(10));return`MediaBrowser Client="Quiz en direct", Device="Quiz", DeviceId="${d}", Version="1.0"`};
+// index de la musique du serveur : gardé sur l'appareil pour retrouver les titres sans attendre
+let NAV=[],NAVT=new Map(),NAVI=new Map();
+const sansPar=t=>String(t).replace(/\s*[([][^)\]]*[)\]]/g,'').replace(/\s+-\s+.*(remaster|edit|version|mix|live|from).*$/i,'')||String(t);
+function indexer(L){NAV=L;NAVT=new Map();NAVI=new Map();for(const x of L){NAVI.set('nav:'+x[0],x);const k=serre(sansPar(x[1]));if(k)(NAVT.get(k)||NAVT.set(k,[]).get(k)).push(x)}}
+const enNav=x=>x&&{id:'nav:'+x[0],n:x[1]+', '+x[2],du:x[3]};
+function chercherNav(w){
+  const P=String(w).split(', ');
+  for(let i=1;i<P.length;i++){const a=plat(P.slice(i).join(', ')),A=a.replace(/ /g,''),M=a.split(' ').filter(x=>x.length>3);
+    for(const x of NAVT.get(serre(sansPar(P.slice(0,i).join(', '))))||[]){const h=plat(x[2]);if(h.replace(/ /g,'').includes(A)||A.includes(h.replace(/ /g,''))||M.some(m=>h.split(' ').includes(m)))return enNav(x)}}
+}
+async function chargerNav(dit){
+  const L=[];for(let o=0;o<20000;o+=500){const r=await navJson('search3',{query:'',songCount:500,songOffset:o,artistCount:0,albumCount:0}),S=(r.searchResult3&&r.searchResult3.song)||[];
+    for(const s of S)if(s.title&&s.artist&&(s.duration||0)>40)L.push([s.id,net1(s.title,70),net1(s.artist,50),s.duration,s.year||0,s.genre||'']);dit(`${L.length} morceaux lus…`);if(S.length<500)break}
+  await sons(s=>s.put(L,'nav-index'));indexer(L);return L.length;
+}
+// ---- répliques : les sous-titres disent où couper le son du film
+const GROS=/\b(putain|merde|encul|salop|connard|connasse|cons?\b|connes?\b|bite|couille|nique|baise|bais[eé]r?|chier|p[eé]tasse|pute|bordel|foutre|fuck|shit|bitch)/i;
+const BRUIT=/[♪♫#]|\[|\(|sous-?titr|traduction|adaptation|synchro|opensubtitles|www\.|http|\.com/i;
+const propre=t=>String(t).replace(/\{[^}]*\}|<[^>]*>/g,'').replace(/\\N|\s+/gi,' ').trim();
+const minSec=t=>`${Math.floor(t/3600000)} h ${String(Math.floor(t/60000)%60).padStart(2,'0')}`;
+async function filmsJf(){
+  const j=PCS().jf,r=await pcJson(jf('Items',{userId:j.uid,includeItemTypes:'Movie',recursive:'true',fields:'MediaStreams,MediaSources',limit:3000}),{},30000);
+  return r.Items.map(i=>{const s=(i.MediaSources||[])[0],F=(s&&s.MediaStreams)||i.MediaStreams||[],st=F.filter(x=>x.Type==='Subtitle'&&x.IsTextSubtitleStream&&/^(fre|fra|fr)$/i.test(x.Language||'')&&!x.IsForced),au=F.filter(x=>x.Type==='Audio'),fr=au.find(x=>/^(fre|fra|fr)$/i.test(x.Language||''));
+    return s&&st.length&&au.length&&{id:i.Id,ms:s.Id,n:net1(i.Name,80),du:(i.RunTimeTicks||0)/1e4,st:(st.find(x=>!x.IsHearingImpaired)||st[0]).Index,au:(fr||au.find(x=>x.IsDefault)||au[0]).Index,fr:!!fr}}).filter(Boolean);
+}
+async function soustitres(f){
+  const k='st-'+f.id+'-'+f.st,g=await sons(s=>s.get(k)).catch(()=>null);if(Array.isArray(g))return g;
+  const r=await pcJson(jf(`Videos/${f.id}/${f.ms}/Subtitles/${f.st}/0/Stream.js`),{},40000),L=(r.TrackEvents||[]).map(e=>[Math.round(e.StartPositionTicks/1e4),Math.round(e.EndPositionTicks/1e4),propre(e.Text)]).filter(e=>e[2]);
+  await sons(s=>s.put(L,k)).catch(()=>{});return L;
+}
+// regroupe des sous-titres qui se suivent en une réplique de 2,5 à 9 secondes
+function repliques(L,f,sage){
+  const R=[],fin=f.du||(L.length?L[L.length-1][1]:0),titre=plat(f.n).split(' ').filter(x=>x.length>3);
+  for(let i=0;i<L.length;i++){let [a,b,t]=L[i];if(a<fin*.04||b>fin*.88)continue;
+    for(let j=i+1;j<L.length&&j<i+4&&L[j][0]-b<700&&L[j][1]-a<9000&&t.split(' ').length<22;j++){b=L[j][1];t+=' '+L[j][2]}
+    const m=t.split(' ').length;if(b-a<2500||b-a>9500||m<7||m>34||BRUIT.test(t)||sage&&GROS.test(t)||!/[.!?…]$/.test(t))continue;
+    const p=plat(t).split(' ');if(titre.some(x=>p.includes(x)))continue;R.push([a,b,t,m]);i+=2}
+  return R;
+}
+const idRep=(f,a,b)=>['jf',f.id,f.ms,f.au,Math.max(0,a-250),b+450].join(':');
+// ---- extraits : gardés en mémoire, prêts à jouer
+const CLIPS=new Map();let DUREE=22;
+function wav(s){const n=s.length,D=24000,v=new DataView(new ArrayBuffer(44+2*n)),m=(i,t)=>[...t].forEach((c,j)=>v.setUint8(i+j,c.charCodeAt()));m(0,'RIFF');v.setUint32(4,36+2*n,true);m(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,D,true);v.setUint32(28,2*D,true);v.setUint16(32,2,true);v.setUint16(34,16,true);m(36,'data');v.setUint32(40,2*n,true);for(let i=0;i<n;i++)v.setInt16(44+2*i,Math.max(-1,Math.min(1,s[i]))*32767,true);return v.buffer}
+function mono(b){const C=Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i)),r=new Float32Array(b.length);for(const c of C)for(let i=0;i<r.length;i++)r[i]+=c[i]/C.length;return r}
+const decoder=x=>new OfflineAudioContext(1,1,24000).decodeAudioData(x);
+async function tirerSon(id,debut,duree){
+  const p=id.split(':'),D=24000;
+  if(p[0]==='nav'){const b=await decoder(await pcOctets(nav('stream',{id:id.slice(4),format:'mp3',maxBitRate:128,timeOffset:Math.floor(debut)}),(duree+2)*17000));if(b.duration<3)throw Error('court');return wav(mono(b).subarray(0,Math.ceil(duree*D)))}
+  const [,it,ms,au,a,z]=p,l=(z-a)/1000,ps='quiz'+rnd(8),dev=(jfAuth().match(/DeviceId="([^"]+)/)||[])[1];
+  let b;try{b=await decoder(await pcOctets(jf(`Audio/${it}/stream.mp3`,{mediaSourceId:ms,startTimeTicks:a*10000,audioStreamIndex:au,audioCodec:'mp3',audioBitRate:128000,audioChannels:2,static:'false',deviceId:dev,playSessionId:ps}),(l+2)*17000))}
+  finally{pcFetch(jf('Videos/ActiveEncodings',{deviceId:dev,playSessionId:ps}),{method:'DELETE'}).catch(()=>{})}
+  if(b.duration<1.5)throw Error('court');
+  const s=mono(b).slice(0,Math.ceil(l*D)),n=s.length,f=Math.floor(D*.08);let m=0;for(const x of s)m=Math.max(m,Math.abs(x));const g=m>.01?Math.min(6,.92/m):1;for(let i=0;i<n;i++)s[i]*=g*Math.min(1,i/f,(n-i)/f);
+  // assez de temps ? la réplique passe deux fois
+  if(2*n/D+1.6>duree)return wav(s);const r=new Float32Array(2*n+Math.floor(1.5*D));r.set(s);r.set(s,r.length-n);return wav(r);
+}
+function clipDistant(id,debut,duree){
+  const k=[id,Math.floor(+debut||0),duree].join('|');if(CLIPS.has(k))return CLIPS.get(k);
+  const p=tirerSon(id,+debut||0,duree);CLIPS.set(k,p);p.catch(()=>CLIPS.delete(k));while(CLIPS.size>14)CLIPS.delete(CLIPS.keys().next().value);return p;
+}
 
 /* ================= ANIMATEUR ================= */
 function animateur(){
@@ -1461,11 +1554,11 @@ function animateur(){
   // fichiers de l'animateur : quiz.fic=[{id,n:'Titre, Artiste',h:texte aplati,s:taille,f:nom}]
   quiz.fic=quiz.fic||[];let vuFic=new Map();
   const aLancer=q=>typeof q.w=='string'?q.w:q.o[q.b];
-  const morceau=q=>{if(!q.w||!quiz.fic.length)return;if(q.mid)return quiz.fic.find(f=>f.id===q.mid);const w=String(aLancer(q)||'');if(!vuFic.has(w))vuFic.set(w,quiz.fic.find(f=>memeTitre(w,f.h)));return vuFic.get(w)};
+  const morceau=q=>{if(!q.w)return;if(q.mid&&q.mid.slice(0,4)==='nav:')return PCS().nav?{id:q.mid,du:q.du}:undefined;if(q.mid)return quiz.fic.find(f=>f.id===q.mid);if(!quiz.fic.length&&!NAV.length)return;const w=String(aLancer(q)||'');if(!vuFic.has(w))vuFic.set(w,quiz.fic.find(f=>memeTitre(w,f.h))||chercherNav(w));return vuFic.get(w)};
   const debut=()=>quiz.mdep==='h'?10+Math.floor(Math.random()*70):quiz.mdep===undefined?30:+quiz.mdep;
-  const avecFic=q=>{if(q.a)return{a:q.a,dep:q.dep};const f=morceau(q);return f?{a:f.id,dep:debut()}:{}};
+  const avecFic=q=>{if(q.a)return{a:q.a,dep:q.dep};const f=morceau(q);return f?{a:f.id,dep:f.du?Math.max(0,Math.min(debut(),f.du-quiz.duree-8)):debut()}:{}};
   const valides=(t,d)=>t.q.filter(q=>d===undefined||(q.d?1:0)===d).filter(q=>q.t.trim()&&q.o[q.b]?.trim()&&q.o.filter(x=>x.trim()).length>1)
-    .map(q=>{const k=q.o.map((x,i)=>[x.trim(),i]).filter(x=>x[0]);return{t:q.t.trim(),o:k.map(x=>x[0]),b:k.findIndex(x=>x[1]===q.b),m:q.m,...avecFic(q),w:q.w,l:q.l,...(q.img?{img:q.img,flou:q.flou}:{})}});
+    .map(q=>{const k=q.o.map((x,i)=>[x.trim(),i]).filter(x=>x[0]);return{t:q.t.trim(),o:k.map(x=>x[0]),b:k.findIndex(x=>x[1]===q.b),m:q.m,...avecFic(q),w:q.w,l:q.l,...(q.img?{img:q.img,flou:q.flou}:{}),...(q.e?{e:q.e}:{})}});
   const melange=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   const theme=id=>quiz.themes.find(t=>t.id===id);
   const pret=(t,n)=>!!t&&(!!t.buz||[0,1].every(d=>valides(t,d).length>=BESOIN[n][d]));
@@ -1507,10 +1600,86 @@ function animateur(){
     dit(`${n?pl(n,'musique')+(n>1?' ajoutées.':' ajoutée.'):'Rien de nouveau.'}${ko?` ${ko} refusées : place insuffisante ou fichier illisible.`:''}`);
   }
   function musiques(){
-    const n=quiz.fic.length,B=quiz.themes.filter(t=>t.sp&&t.id!=='mesmus'&&t.q.some(q=>q.w));$('#mvide').hidden=!n;
+    const n=quiz.fic.length,B=quiz.themes.filter(t=>t.sp&&t.id!=='mesmus'&&!/^nav-/.test(t.id)&&t.q.some(q=>q.w));$('#mvide').hidden=!n;
     $('#mliste').innerHTML=(n?`<p><b>${pl(n,'musique')} sur cet appareil.</b> ${n<NQ?`À partir de ${NQ}, une série « Blind test de mes musiques » se crée toute seule.`:'La série « Blind test de mes musiques » est prête.'}</p>`:'')+B.map(t=>{const m=t.q.filter(q=>!q.a&&!morceau(q));return`<details><summary>${esc(t.nom)} : ${t.q.length-m.length} sur ${t.q.length}</summary>${m.length?`<p>Il manque : ${m.map(q=>esc(aLancer(q))).join(' ; ')}.</p>`:'<p>Tout est prêt.</p>'}</details>`}).join('');
   }
   let onglet='p';
+  // ---- branchement de Navidrome et Jellyfin
+  const erreurPc=e=>e?.message==='refus'?'Identifiant ou mot de passe refusé.':'Pas de réponse. Vérifiez l’adresse, que le PC est allumé et sur le même Wi-Fi.';
+  const formPc=(k,n)=>`<form data-pc="${k}" style="display:grid;gap:10px"><label>Identifiant ${n}<input name="u" autocapitalize="none" autocomplete="username"></label><label>Mot de passe<input name="p" type="password" autocomplete="current-password"></label><button class="cl">Connecter</button></form>`;
+  function themeAuto(id,nom,q,plus={}){const i=quiz.themes.findIndex(t=>t.id===id),t={id,nom:i>=0?quiz.themes[i].nom:nom,sp:1,...plus,q};if(i>=0)quiz.themes[i]=t;else quiz.themes.push(t);sauver();if($('#ths')){choix();if(i<0||i===cur)liste()}return t}
+  const niveaux=q=>q.map((x,k)=>({...x,d:q.length<2*NQ?0:k%2}));
+  function lots(){
+    const L=[['tout','Toute ma musique',NAV]],G=new Map(),D=new Map();for(const x of NAV){if(x[5])(G.get(x[5])||G.set(x[5],[]).get(x[5])).push(x);if(x[4]>1950){const d=Math.floor(x[4]/10)*10;(D.get(d)||D.set(d,[]).get(d)).push(x)}}
+    for(const [d,l] of[...D].sort((a,b)=>a[0]-b[0]))if(l.length>=NQ)L.push(['d'+d,'Années '+d,l]);for(const [g,l] of[...G].sort((a,b)=>b[1].length-a[1].length).slice(0,15))if(l.length>=NQ)L.push(['g'+hache(g),g,l]);return L.filter(x=>x[2].length>=NQ);
+  }
+  function serieNav(cleL,nom,L){
+    const vus=new Set(),P=melange(L).filter(x=>{const k=serre(sansPar(x[1])+x[2]);return!vus.has(k)&&vus.add(k)}).slice(0,60);if(P.length<NQ)return null;
+    return themeAuto('nav-'+cleL,'Blind test : '+nom,niveaux(P.map(x=>{const n=x[1]+', '+x[2],b=Math.floor(Math.random()*4),pr=melange(P.filter(y=>y!==x&&Math.abs((y[4]||0)-(x[4]||0))<12)),o=[...new Set([...pr,...melange(P)].map(y=>y[1]+', '+y[2]))].filter(y=>y!==n).slice(0,3);o.splice(b,0,n);return{t:'Quel est ce titre ?',o:o.map(y=>y.slice(0,80)),b,w:n,mid:'nav:'+x[0],du:x[3]}})));
+  }
+  let FILMS=null;
+  async function lireFilms(dit){
+    if(FILMS)return FILMS;const F=await filmsJf();if(!F.length)throw Error('vide');let k=0;
+    for(const f of F){dit(`Lecture des sous-titres : ${++k} sur ${F.length}…`);try{f.L=await soustitres(f)}catch{f.L=[]}}return FILMS=F.filter(f=>f.L.length>50);
+  }
+  function questionRep(f,F,a,b,t){const k=Math.floor(Math.random()*4),o=melange([...new Set(F.map(x=>x.n))].filter(n=>n!==f.n)).slice(0,3);o.splice(k,0,f.n);return{t:'De quel film vient cette réplique ?',o,b:k,a:idRep(f,a,b),dep:0,e:t.slice(0,180),fn:f.n}}
+  function vuePc(k){
+    const P=PCS();if(!$('#nvc'))return;if(!k)$('#pch').value=P.hote||'';
+    if(k==='jf');else if(!P.nav){$('#nvd').textContent='Pas encore connecté.';$('#nvc').innerHTML=formPc('nav','Navidrome')}
+    else{
+      $('#nvd').textContent=NAV.length?`Connecté. ${NAV.length.toLocaleString('fr-FR')} morceaux. Les blind tests du quiz se servent de ceux qu’ils reconnaissent.`:'Connecté. Aucun morceau lu pour l’instant.';const L=lots();
+      $('#nvc').innerHTML=`${L.length?`<label>Créer un blind test avec<select id="nvl">${L.map((x,i)=>`<option value="${i}">${esc(x[1])} (${x[2].length})</option>`).join('')}</select></label>`:''}<label id="nvp" hidden>Ou une playlist Navidrome<select id="nvq"></select></label><div class="row">${L.length?'<button class="cl" data-n="creer">Créer la série</button>':''}<button class="cl" data-n="maj">Relire ma musique</button><button class="cl" data-n="sortir">Déconnecter</button></div>`;
+      navJson('getPlaylists').then(r=>{const p=((r.playlists&&r.playlists.playlist)||[]).filter(x=>x.songCount>=NQ);if(!p.length||!$('#nvq'))return;$('#nvq').innerHTML='<option value="">Aucune</option>'+p.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} (${+x.songCount})</option>`).join('');$('#nvp').hidden=false}).catch(()=>{});
+    }
+    if(k==='nav')return;
+    if(!P.jf){$('#jfd').textContent='Pas encore connecté.';$('#jfc').innerHTML=formPc('jf','Jellyfin')}
+    else{
+      const t=quiz.themes.find(t=>t.id==='mesrepl'),c=quiz.themes.find(t=>t.id==='mescultes');$('#jfd').textContent=t?`Connecté. ${t.q.length} répliques prêtes${c?`, et ${c.q.length} choisies par vous`:''}.`:'Connecté.';
+      $('#jfc').innerHTML=`<label class="row chk"><input type="checkbox" id="jsage" ${P.gros?'':'checked'}> Éviter les gros mots</label><div class="row"><button class="cl" data-j="creer">${t?'Tirer d’autres répliques':'Créer la série de répliques'}</button><button class="cl" data-j="sortir">Déconnecter</button></div>
+        <form id="jch" style="display:grid;gap:10px;margin-top:12px"><label>Chercher une réplique précise<input id="jq" autocomplete="off" placeholder="Quelques mots de la réplique"></label><button class="cl">Chercher</button></form><div id="jres"></div>`;
+      $('#jsage').onchange=e=>mem.set(LS,'qz_pc',{...PCS(),gros:!e.target.checked});$('#jch').onsubmit=chercherRep;
+    }
+  }
+  async function creerRep(dit){
+    const F=await lireFilms(dit),sage=!PCS().gros;let R=[];const n=Math.max(1,Math.min(4,Math.ceil(60/F.length)));
+    for(const f of F){const C=melange(repliques(f.L,f,sage)).slice(0,n);for(const [a,b,t] of C)R.push(questionRep(f,F,a,b,t))}
+    if(new Set(F.map(f=>f.n)).size<4||R.length<NQ)throw Error('peu');R=melange(R).slice(0,120);themeAuto('mesrepl','Répliques de mes films',niveaux(R),{rep:1});return R.length;
+  }
+  let trouves=[];
+  async function chercherRep(e){
+    e.preventDefault();const z=$('#jres'),m=plat($('#jq').value).split(' ').filter(x=>x.length>1);if(!m.length)return;const dit=t=>{if($('#jres'))$('#jres').textContent=t};
+    try{const F=await lireFilms(dit);trouves=[];
+      for(const f of F)for(let i=0;i<f.L.length;i++){const j=Math.min(f.L.length-1,i+1),proche=j>i&&f.L[j][0]-f.L[i][1]<1200,un=plat(f.L[i][2]),deux=proche?un+' '+plat(f.L[j][2]):un,mots=x=>{const w=x.split(' ');return m.every(y=>w.some(k=>k===y||y.length>4&&k.startsWith(y)))};
+        if(mots(un))trouves.push([f,f.L[i][0],f.L[i][1],f.L[i][2]]);else if(proche&&mots(deux)&&!mots(plat(f.L[j][2]))){trouves.push([f,f.L[i][0],f.L[j][1],f.L[i][2]+' '+f.L[j][2]])}}
+      if(!$('#jres'))return;$('#jres').innerHTML=trouves.length?`<p>${pl(trouves.length,'résultat')}${trouves.length>25?', les 25 premiers':''}</p>`+trouves.slice(0,25).map((x,i)=>`<div class="res1"><b>${esc(x[0].n)}, ${minSec(x[1])}</b><span>« ${esc(x[3])} »</span><div class="row"><button class="cl" data-r="ec" data-i="${i}">Écouter</button><button class="cl" data-r="aj" data-i="${i}">Ajouter</button><span role="status"></span></div></div>`).join(''):'<p>Rien trouvé. Essayez un ou deux mots marquants : la version des sous-titres peut différer.</p>';
+    }catch(x){dit(erreurPc(x))}
+  }
+  function brancherPc(){
+    vuePc();$('#pch').onchange=e=>{mem.set(LS,'qz_pc',{...PCS(),hote:e.target.value.trim()})};
+    const z=$('.pcs');
+    z.onsubmit=async e=>{const k=e.target.dataset.pc;if(!k)return;e.preventDefault();const f=e.target,d=$(k=='nav'?'#nvd':'#jfd'),h=$('#pch').value.trim(),u=f.elements.u.value.trim(),p=f.elements.p.value;if(!h)return d.textContent='Indiquez d’abord l’adresse du PC, en haut.';if(!u)return d.textContent='Indiquez l’identifiant.';
+      d.textContent='Connexion…';const avant=PCS();
+      try{
+        if(k=='nav'){const s=rnd(12);mem.set(LS,'qz_pc',{...avant,hote:h,nav:{url:adrPc(h,4533),u,s,t:md5(p+s)}});await navJson('ping');await chargerNav(t=>{d.textContent=t});vuFic=new Map();choix();musiques()}
+        else{const b=adrPc(h,8096),r=await pcJson(b+'/Users/AuthenticateByName',{method:'POST',auth:jfAuth(),body:JSON.stringify({Username:u,Pw:p})});mem.set(LS,'qz_pc',{...PCS(),hote:h,jf:{url:b,uid:r.User.Id,tok:r.AccessToken}});FILMS=null}
+        vuePc(k);
+      }catch(x){const P=PCS();if(k=='nav'&&!avant.nav)delete P.nav;P.hote=h;mem.set(LS,'qz_pc',P);d.textContent=erreurPc(x)}};
+    z.onclick=async e=>{
+      const n=e.target.dataset.n,j=e.target.dataset.j,r=e.target.dataset.r,b=e.target;if(!n&&!j&&!r)return;
+      if(r){const x=trouves[+b.dataset.i],s=b.parentNode.querySelector('[role=status]');if(r=='ec'){s.textContent='Chargement…';DUREE=10;return fichier(idRep(x[0],x[1],x[2]),0).then(()=>s.textContent='',()=>s.textContent='Écoute impossible.')}
+        const q=questionRep(x[0],FILMS,x[1],x[2],x[3]),t=quiz.themes.find(t=>t.id==='mescultes'),L=t?t.q:[];if(L.some(y=>y.a===q.a))return s.textContent='Déjà ajoutée.';themeAuto('mescultes','Répliques cultes',niveaux([...L,q]),{rep:1});const c=L.length+1;s.textContent=c<NQ?`Ajoutée. Encore ${NQ-c} pour faire une série.`:`Ajoutée (${c}).`;return}
+      const d=$(n?'#nvd':'#jfd'),dit=t=>{if(d.isConnected)d.textContent=t};b.disabled=true;
+      try{
+        if(n=='maj'){await chargerNav(dit);vuFic=new Map();choix();musiques();vuePc('nav')}
+        if(n=='creer'){const p=$('#nvq'),L=lots();let t;if(p&&p.value){const r=await navJson('getPlaylist',{id:p.value}),I=((r.playlist&&r.playlist.entry)||[]).map(s=>[s.id,net1(s.title,70),net1(s.artist,50),s.duration||0,s.year||0,'']).filter(x=>x[1]&&x[2]);t=serieNav('p'+hache(p.value),r.playlist.name,I)}else{const x=L[+$('#nvl').value];t=serieNav(x[0],x[1],x[2])}dit(t?`« ${t.nom} » est prête : ${t.q.length} titres. Elle est dans l’onglet Ma partie.`:`Il faut au moins ${NQ} titres différents.`)}
+        if(n=='sortir'){const P=PCS();delete P.nav;mem.set(LS,'qz_pc',P);indexer([]);sons(s=>s.delete('nav-index')).catch(()=>{});vuFic=new Map();choix();musiques();vuePc('nav')}
+        if(j=='creer'){const k=await creerRep(dit);vuePc('jf');$('#jfd').textContent=`${k} répliques prêtes. La série « Répliques de mes films » est dans l’onglet Ma partie.`}
+        if(j=='sortir'){const P=PCS();delete P.jf;mem.set(LS,'qz_pc',P);FILMS=null;vuePc('jf')}
+      }catch(x){dit(x?.message==='peu'||x?.message==='vide'?'Pas assez de films avec des sous-titres français.':erreurPc(x))}
+      if(b.isConnected)b.disabled=false;
+    };
+  }
+  if(PCS().nav)sons(s=>s.get('nav-index')).then(L=>{if(Array.isArray(L)){indexer(L);vuFic=new Map();if(!S&&$('#ths')){choix();musiques();vuePc('nav')}}}).catch(()=>{});
   function fixerNs(n){
     n=NB.includes(n)?n:5;const C=quiz.choix;if(C.length>n)C.length=n;
     else if(C.length<n)C.push(...tirer(Array(n-C.length).fill(quiz.niv),C.map(c=>c.t)).filter(c=>!C.some(x=>x.t===c.t)));
@@ -1594,6 +1763,11 @@ function animateur(){
       <section class="ed mus" data-pan="m"><h2>Mes musiques</h2><p>Ajoutez vos propres fichiers audio : achetés, copiés de vos CD ou libres de droits. Le quiz reconnaît les titres et les lance tout seul, sans Spotify. Ils restent sur cet appareil.</p>
       <div class="row"><label class="fic"><b>Ajouter des musiques</b><input type="file" id="mfic" accept="audio/*" multiple></label><button class="cl" id="mvide">Tout retirer</button></div>
       <p id="mdit" role="status"></p><label>Les morceaux démarrent<select id="mdep"><option value="0">au début</option><option value="30">à 30 secondes</option><option value="60">à 1 minute</option><option value="h">à un endroit au hasard</option></select></label><div id="mliste"></div></section>
+      <section class="ed pcs" data-pan="m"><h2>Mon PC</h2><p>Le quiz peut lire la musique de Navidrome et les répliques des films de Jellyfin. Il lit seulement : il ne télécharge et ne modifie rien. Le PC doit être allumé et sur le même Wi-Fi.</p>
+      ${relais()?'':/Android|iPhone|iPad/.test(navigator.userAgent)?'<p class="note">Depuis un téléphone, utilisez l’appli Android (1.6 ou plus) : le navigateur bloque souvent l’accès au PC.</p>':''}
+      <label>Adresse du PC<input id="pch" autocapitalize="none" autocomplete="off" placeholder="192.168.1.20, ou localhost sur le PC"></label>
+      <div class="carte"><h2>Musique : Navidrome</h2><p id="nvd" role="status"></p><div id="nvc"></div></div>
+      <div class="carte"><h2>Répliques : Jellyfin</h2><p id="jfd" role="status"></p><div id="jfc"></div></div></section>
       <section class="ed" data-pan="q"><div class="row"><h2>Modifier les questions</h2><button class="sp cl" id="oubli">Oublier les questions déjà posées</button><button class="cl" id="ex">Tout remettre à zéro</button></div>
       <div id="zdem"></div>
       <div class="set"><label>Thème à modifier<select id="th"></select></label><div class="row" style="align-items:end"><button id="nt" class="cl">Nouveau thème</button><button id="nb" class="cl">Nouveau blind test</button><button id="dt" class="cl">Supprimer ce thème</button></div></div>
@@ -1607,7 +1781,7 @@ function animateur(){
     $('#rapide').onclick=()=>{quiz.choix=tirer(Array(NS).fill(quiz.niv),quiz.choix.map(c=>c.t));sauver();choix();ouvrir()};
     $('#titre').value=quiz.titre;$('#duree').value=quiz.duree;
     $('#mdep').value=quiz.mdep===undefined?'30':quiz.mdep;$('#mdep').onchange=e=>{quiz.mdep=e.target.value;sauver()};
-    $('#mfic').onchange=e=>importer([...e.target.files]);
+    $('#mfic').onchange=e=>importer([...e.target.files]);brancherPc();
     $('#titre').oninput=e=>{quiz.titre=e.target.value;sauver()};
     $('#duree').onchange=e=>{quiz.duree=+e.target.value;sauver()};
     const sur=(b,txt,f)=>{let ok=0;const t0=b.textContent;b.onclick=()=>{if(ok)return f();ok=1;b.textContent=txt;setTimeout(()=>{ok=0;b.textContent=t0},4000)}};
@@ -1651,7 +1825,7 @@ function animateur(){
     document.querySelectorAll('#ns button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===NS));
     document.querySelectorAll('#niv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===un));
     $('#exn').textContent={F:'10 questions faciles par série.',M:'5 questions faciles, puis 5 difficiles.',D:'10 questions difficiles par série.','':'Les niveaux varient selon les séries.'}[un];
-    const tuile=t=>{const p=C.findIndex(c=>c.t===t.id),ok=pret(t,p>=0?C[p].n:quiz.niv);return`<button data-i="${esc(t.id)}" aria-pressed="${p>=0}" class="${p>=0?'c'+p%4:''}"><b>${p>=0?p+1:'+'}</b><span>${esc(t.nom||'Sans titre')}${ok?'':'<small>Pas assez de questions à ce niveau</small>'}${bt(t)?`<small>${genre(t)}</small>`:''}</span></button>`},bt=t=>blind(t)||t.buz||t.q.some(q=>q.a||q.m||q.w),genre=t=>t.buz?'Au buzzer avec votre playlist':auto(t)?'La musique part toute seule':(n=>n?n===t.q.length?'Vos musiques, lancées toutes seules':`${pl(n,'morceau').replace('morceaus','morceaux')} sur ${t.q.length} en automatique`:'Vrais titres, avec Spotify')(t.q.filter(q=>q.a||morceau(q)).length);
+    const tuile=t=>{const p=C.findIndex(c=>c.t===t.id),ok=pret(t,p>=0?C[p].n:quiz.niv);return`<button data-i="${esc(t.id)}" aria-pressed="${p>=0}" class="${p>=0?'c'+p%4:''}"><b>${p>=0?p+1:'+'}</b><span>${esc(t.nom||'Sans titre')}${ok?'':'<small>Pas assez de questions à ce niveau</small>'}${bt(t)?`<small>${genre(t)}</small>`:''}</span></button>`},bt=t=>blind(t)||t.buz||t.q.some(q=>q.a||q.m||q.w),genre=t=>t.rep?'On entend la réplique, tirée de vos films':t.buz?'Au buzzer avec votre playlist':auto(t)?'La musique part toute seule':(n=>n?n===t.q.length?'Vos musiques, lancées toutes seules':`${pl(n,'morceau').replace('morceaus','morceaux')} sur ${t.q.length} en automatique`:'Vrais titres, avec Spotify')(t.q.filter(q=>q.a||morceau(q)).length);
     $('#ths').innerHTML='<b class="gr">Quiz</b>'+quiz.themes.filter(t=>!bt(t)&&!/^web-/.test(t.id)).map(tuile).join('')+(nWeb()?'<b class="gr">Banque en ligne</b>'+quiz.themes.filter(t=>/^web-/.test(t.id)).map(tuile).join(''):'')+'<b class="gr">Blind test</b>'+quiz.themes.filter(bt).map(tuile).join('');
     $('#ser').innerHTML=C.map((c,i)=>`<li><b>${i+1}</b><span>${esc(theme(c.t).nom||'Sans titre')}</span>${theme(c.t).buz?'Au buzzer':`<select id="n${i}" data-i="${i}" aria-label="Niveau de la série ${i+1}">${Object.entries(NIV).map(([k,v])=>`<option value="${k}" ${k===c.n?'selected':''}>${v}</option>`).join('')}</select>`}<button class="cl" data-a="up" data-i="${i}" ${i?'':'disabled'}>Monter</button><button class="cl" data-a="del" data-i="${i}">Retirer</button></li>`).join('');
     $('#bpar').hidden=!quiz.parties.length;
@@ -1717,6 +1891,14 @@ function animateur(){
       dc.onopen=()=>{preparer();pied()};dc.onmessage=e=>{const m=lire(e.data);if(m&&m.pret)moi.pret=m.pret};
       await pc.setLocalDescription(await pc.createOffer());await glace(pc);if(tl===moi)envoyer(id,{k:'offre',sdp:pc.localDescription.sdp});
     }catch{}
+  }
+  // sons venant du PC : toute la série est chargée d'avance, une coupure ne gêne plus ensuite
+  let serieCh='';
+  async function precharger(k){
+    const c=S.code+'/'+k+'/'+S.qs.slice(k*NQ,k*NQ+NQ).map(q=>q.a).join();if(c===serieCh)return;serieCh=c;DUREE=S.duree+2;const L=S.qs.slice(k*NQ,k*NQ+NQ).filter(q=>distant(q.a));if(!L.length)return;let n=0,ko=0;
+    const dire=()=>{const e=$('#prets');if(e)e.textContent=n+ko<L.length?`Sons du PC : ${n} sur ${L.length} prêts…`:ko?`Sons du PC : ${n} sur ${L.length} prêts. Vérifiez que le PC est allumé et sur le même Wi-Fi.`:'Tous les sons sont prêts.'};dire();
+    for(const q of L){try{await clipDistant(q.a,q.dep,DUREE);n++}catch{ko++}if(serieCh!==c)return;dire()}
+    if(ko)serieCh='';
   }
   // envoie à l'avance le prochain extrait
   async function preparer(){
@@ -1794,7 +1976,7 @@ function animateur(){
   function etat(){
     const e={br:S.br!==false,ph:S.ph,titre:S.titre,i:S.i,k:S.k,ns:NS,nq:NQ,nom:S.series[S.k],niv:S.niv[S.k],nb:S.ph=='question'?actifs().length:J().length};if(cleH)e.hk=cleH.pub;
     if(S.ph=='question'){const q=S.qs[S.i];e.t=q.t;e.o=q.o;e.snd=!!(q.a||q.m||q.z||q.w);e.reste=reste();e.duree=S.dq;if(q.flou)e.flou=1;if(q.z){e.z=1;e.bz=S.bz?.nom||'';e.out=S.out}}
-    if((S.ph=='question'||S.ph=='reponse')&&S.qs[S.i].img)e.img=numImg(S.qs[S.i].img);if((S.ph=='question'||S.ph=='reponse')&&double(S.i))e.x2=1;
+    if((S.ph=='question'||S.ph=='reponse')&&S.qs[S.i].img)e.img=numImg(S.qs[S.i].img);if(S.ph=='reponse'&&S.qs[S.i].e)e.cit=S.qs[S.i].e;if((S.ph=='question'||S.ph=='reponse')&&double(S.i))e.x2=1;
     if(S.eq){e.eq=equipes();e.neq=S.eq;if(J().length<61){e.te={};for(const j of J())e.te[j.p]=j.e}}if(S.ph=='fin')e.rev=devoile();
     if(S.mg&&/^mj/.test(S.ph)){e.mg={g:S.mg.g,id:S.mg.id,n:S.mg.n};if(S.ph=='mj'){e.duree=MJ0+MINI[S.mg.g].d*1000+MJ1;e.reste=Math.max(0,S.mg.fin-Date.now())}}
     return e;
@@ -1871,10 +2053,18 @@ function animateur(){
     for(const id in S.J){const s=S.mg.r[id],rg=R.some(x=>x[0]===id)?1+R.filter(x=>x[1]>s).length:0,p=rg?n<2?1000:Math.round(1000-800*(rg-1)/(n-1)):0;S.mg.p[id]=[p,s===undefined?null:s,rg];S.J[id].s+=p}
     S.ph='mjb';garder();diffuser();Object.keys(S.J).forEach(bilan);dessiner();
   }
-  let attend=false;
+  let attend=false,sonPret=-1;
+  function sansSon(n){
+    S.tr=Date.now()+6e5;const g=$('#go');if(g){g.disabled=false;g.textContent='Réessayer'}if($('#saute'))return;
+    const p=document.createElement('p');p.setAttribute('role','alert');p.textContent='Le PC ne répond pas : la réplique n’a pas pu être chargée. Vérifiez qu’il est allumé et sur le même Wi-Fi.';app.prepend(p);
+    const b=document.createElement('button');b.id='saute';b.textContent='Passer la question';b.onclick=()=>{S.i=n;S.bz=null;S.out=[];S.gain=null;S.ph='reponse';S.tr=Date.now();garder();diffuser();Object.keys(S.J).forEach(bilan);dessiner();preparer()};if($('#cmd'))$('#cmd').prepend(b);
+  }
   function lancer(){
-    // la télé reçoit encore l'extrait : on lui laisse jusqu'à 4 secondes
     const n=S.i+1,q=S.qs[n];
+    if(distant(q.a)&&sonPret!==n&&attend!==n){
+      if(attend!==false)return;attend=-1;DUREE=S.duree+2;const c=S.code,ph=S.ph,ici=()=>S?.code===c&&S.ph===ph&&S.i===n-1;let lent=setTimeout(()=>{if(ici()&&$('#go')){$('#go').disabled=true;$('#go').textContent='Chargement du son…'}},150);
+      Promise.race([clipDistant(q.a,q.dep,DUREE),new Promise((_,ko)=>setTimeout(()=>ko(Error('lent')),15000))]).then(()=>{clearTimeout(lent);attend=false;if(ici()){sonPret=n;lancer()}},()=>{clearTimeout(lent);attend=false;if(!ici())return;if(q.w){delete q.a;garder();lancer()}else sansSon(n)});return}
+    // la télé reçoit encore l'extrait : on lui laisse jusqu'à 4 secondes
     if(q.a&&teleSon&&Date.now()-tele<15000&&relie()&&tl.pret!==cle(n)&&tl.rate!==cle(n)&&attend!==n){
       if(attend!==false)return;attend=-1;preparer();const c=S.code,t0=Date.now(),ph=S.ph;if($('#go')){$('#go').disabled=true;$('#go').textContent='Préparation du son…'}
       const t=setInterval(()=>{if(S?.code!==c||S.ph!==ph||S.i!==n-1){clearInterval(t);attend=false;return}if(!relie()||tl.pret===cle(n)||tl.rate===cle(n)||Date.now()-t0>4000){clearInterval(t);attend=n;lancer()}},60);return}
@@ -1956,7 +2146,7 @@ function animateur(){
         <div style="display:grid;gap:16px"><h1>${esc(S.titre)}</h1><p>Scannez le QR code avec l’appareil photo de votre téléphone, puis choisissez un pseudo.</p>
         <div><p>Code de la salle</p><p class="big code">${S.code}</p></div>
         <div class="row"><button class="go" id="go">Lancer le quiz</button><button id="fin">Fermer la salle</button></div>
-        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent)&&!/QuizApp\/6/.test(navigator.userAgent)?'<p>'+(/QuizApp/.test(navigator.userAgent)?'<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>':'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>')+'</p>':''}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>.${/Android|iPhone|iPad/.test(navigator.userAgent)?'':' Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.'}</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/Android|iPhone|iPad/.test(navigator.userAgent)?'':'Ouvrir l’écran télé'}</a></p></div>
+        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent)&&!/QuizApp\/7/.test(navigator.userAgent)?'<p>'+(/QuizApp/.test(navigator.userAgent)?'<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>':'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>')+'</p>':''}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>.${/Android|iPhone|iPad/.test(navigator.userAgent)?'':' Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.'}</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/Android|iPhone|iPad/.test(navigator.userAgent)?'':'Ouvrir l’écran télé'}</a></p></div>
         <div class="tvb"><h2>Options de la partie</h2><p>Modifiables jusqu’au lancement.</p>
           <label class="row chk"><input type="checkbox" id="cj1"> Je joue aussi</label>
           <div id="lcj"><label>Mon pseudo<input id="cjn" maxlength="16" autocomplete="off"></label>${boutonPhoto()}</div>
@@ -1975,8 +2165,8 @@ function animateur(){
     if(S.ph=='serie'){
       app.innerHTML=`<div class="row"><b>Série ${S.k+1} sur ${NS}</b><button class="go sp" id="go">Commencer la série</button></div>
         <div class="intro c${S.k%4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.J[CHEF]&&!ouvert(S.qs[S.k*NQ])?'<p style="margin-top:12px">Vous ne jouez pas cette série : vous verriez les réponses.</p>':''}${S.qs[S.k*NQ].z||manuel(S.qs[S.k*NQ])?'<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>'+(S.qs[S.k*NQ].z||S.pl?.[S.k]?'<p style="margin-top:16px"><a class="spo" href="'+esc(S.pl?.[S.k]||'https://open.spotify.com/')+'" target="_blank" rel="noopener">'+(S.pl?.[S.k]?'Ouvrir la playlist':'Ouvrir Spotify')+'</a></p>':''):''}</div>
-        <details class="tvb suiv" id="chg" ${chgOuvert?'open':''}><summary>Changer le thème</summary><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></details>`;
-      $('#chg').ontoggle=e=>{if(e.target.isConnected)chgOuvert=e.target.open};choixSeries(S.k,()=>{chgOuvert=true;dessiner()});
+        <p id="prets" role="status"></p><details class="tvb suiv" id="chg" ${chgOuvert?'open':''}><summary>Changer le thème</summary><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></details>`;
+      if(serieCh)serieCh='';precharger(S.k);$('#chg').ontoggle=e=>{if(e.target.isConnected)chgOuvert=e.target.open};choixSeries(S.k,()=>{chgOuvert=true;dessiner()});
     }
     if(S.ph=='attente'){
       const t=aLancer(q);
@@ -2001,7 +2191,7 @@ function animateur(){
     }
     if(S.ph=='reponse'){
       const v=q.o.map((_,k)=>J().filter(j=>j.r[S.i]?.[0]===k).length);
-      app.innerHTML=`<div class="row"><b>${ou}</b><button class="go sp" id="go">${(S.i+1)%NQ?'Question suivante':'Résumé de la série'}</button></div>${q.img?vueImg(srcImg(q.img)):''}<h1>${q.z?gagne(S.gain):esc(q.t)}</h1>
+      app.innerHTML=`<div class="row"><b>${ou}</b><button class="go sp" id="go">${(S.i+1)%NQ?'Question suivante':'Résumé de la série'}</button></div>${q.img?vueImg(srcImg(q.img)):''}<h1>${q.z?gagne(S.gain):esc(q.t)}</h1>${q.e?`<p class="cit">« ${esc(q.e)} »</p>`:''}
         <div class="ans">${q.o.map((o,k)=>`<div class="a c${k} ${k===q.b?'ok':'no'}">${FORMES[k]}<span>${esc(o)}</span><b>${v[k]}</b></div>`).join('')}</div>
         ${chef?`<p><b>${mien==null?'Vous n’avez pas répondu.':mien===q.b?'Bonne réponse, + '+pts(S.J[CHEF].r[S.i][1])+(S.J[CHEF].r[S.i][2]>2?` (série de ${S.J[CHEF].r[S.i][2]})`:''):'Raté pour vous.'}</b></p>`:''}<h2>Classement</h2>${podium(5)}`;
     }
@@ -2121,7 +2311,7 @@ function joueur(code){
     const moiEq=B.e>=0?B.e:M.e;
     if(E.ph=='fin')return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>${E.eq&&E.eq.length?`<h2>${gagnants(E.eq)}</h2>${bandeEq(E.eq,moiEq)}`:''}<h2>Classement final</h2>${lignesRang(B.top,false,M.nom)}`);
     if(B.z)return carte(`<div class="res" style="background:var(${B.ok?'--c2':'--ink'})"><span class="big">${B.ok?'Bien joué':gagne(B.gain)}</span>${B.ok?`<b>+ ${pts(+B.g)}</b>`:''}</div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
-    carte(`<div class="res" style="background:var(${B.ok?'--c2':B.rep?'--c0':'--ink'})"><span class="big">${B.ok?'Bonne réponse':B.rep?'Raté':'Temps écoulé'}</span><b>${B.ok?'+ '+pts(+B.g):'La réponse était : '+esc(B.b)}</b>${B.ok&&E.x2?'<b>La question comptait double</b>':''}${B.ok&&B.feu?`<b>Série de ${+B.feu} : 100 points de bonus</b>`:''}</div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
+    carte(`<div class="res" style="background:var(${B.ok?'--c2':B.rep?'--c0':'--ink'})"><span class="big">${B.ok?'Bonne réponse':B.rep?'Raté':'Temps écoulé'}</span><b>${B.ok?'+ '+pts(+B.g):'La réponse était : '+esc(B.b)}</b>${B.ok&&E.x2?'<b>La question comptait double</b>':''}${B.ok&&B.feu?`<b>Série de ${+B.feu} : 100 points de bonus</b>`:''}${E.cit?`<span class="cit">« ${esc(E.cit)} »</span>`:''}</div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
   }
   setInterval(()=>{const b=$('#tps'),t=$('#sec');if(!b||!E?.duree)return;const r=E.bz?+E.reste:Math.max(0,fin-Date.now());b.style.transform=`scaleX(${Math.min(1,r/E.duree)})`;t.textContent=Math.ceil(r/1000)+' s'},150);
   entree();
@@ -2197,7 +2387,7 @@ function ecranTele(code){
       app.innerHTML=`<div class="row"><b>${ou()}</b>${E.x2?'<b class="x2">Compte double</b>':''}<b class="sp" id="nr">${E.z?(L(E.out).length?'Éliminés : '+L(E.out).map(esc).join(', '):''):`${+E.rep} / ${+E.nb} réponses`}</b></div>
         <section class="tq"><div class="${E.img?'avecim':''}">${E.snd?`<div class="eq" aria-hidden="true">${'<i></i>'.repeat(9)}</div>`:''}${imTv()}<h1>${esc(E.t)}</h1></div><div id="ch" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle id="chc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="chn"></span></div></section>${E.z?`<div class="tb ${E.bz?'c2':''}">${E.bz?av(E.bz)+esc(E.bz)+' a buzzé !':'Buzzez sur votre téléphone'}</div>`:rep()}`;
     }else if(E.ph=='reponse'){
-      app.innerHTML=`<div class="row"><b>${ou()}</b>${E.x2?'<b class="x2">Compte double</b>':''}${L(E.feu).length?`<span class="sp feu">${L(E.feu).map(x=>`${esc(x[0])} : série de ${+x[1]}`).join(', ')}</span>`:''}</div>${E.z?`<div class="tb ${E.gain?'c2':''}">${gagne(E.gain)}</div>`:`<div class="row" style="flex-wrap:nowrap;gap:2vw">${imTv('petit')}<h1 class="tr">${esc(E.t)}</h1></div>${rep()}`}${top(E.img?4:5)}`;
+      app.innerHTML=`<div class="row"><b>${ou()}</b>${E.x2?'<b class="x2">Compte double</b>':''}${L(E.feu).length?`<span class="sp feu">${L(E.feu).map(x=>`${esc(x[0])} : série de ${+x[1]}`).join(', ')}</span>`:''}</div>${E.z?`<div class="tb ${E.gain?'c2':''}">${gagne(E.gain)}</div>`:`<div class="row" style="flex-wrap:nowrap;gap:2vw">${imTv('petit')}<h1 class="tr">${esc(E.t)}</h1></div>${E.cit?`<p class="cit">« ${esc(E.cit)} »</p>`:''}${rep()}`}${top(E.img||E.cit?4:5)}`;
     }else if(E.ph=='mjr'&&E.mg){
       app.innerHTML=`<section class="ts c3"><b>Mini-jeu</b><h1>${MINI[E.mg.g].nom}</h1><b>${MINI[E.mg.g].r}</b><b>1 000 points pour le premier, 200 pour le dernier</b></section>`;
     }else if(E.ph=='mj'&&E.mg){
