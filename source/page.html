@@ -75,6 +75,7 @@ svg.s{width:1.1em;height:1.1em;fill:currentColor;flex:none}
 .pod{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;align-items:end;max-width:1500px;width:100%;margin:auto}.pod div{display:grid;gap:1vh;text-align:center;overflow-wrap:anywhere}.pod .n{font-size:max(20px,4.4vh)}.pod i{font-style:normal;color:#fff;border-radius:2vh 2vh 0 0;padding-top:2vh;font-size:9vh}.p0 i{height:26vh}.p1 i{height:20vh}.p2 i{height:14vh}
 @media(max-aspect-ratio:1/1){.tele #app{height:auto;min-height:100%;overflow:visible}.tl{grid-template-columns:minmax(0,1fr)}.tl .qr svg,.tl .qr p{width:100%;max-width:none;height:auto}}
 [hidden]{display:none!important}
+.dem{border-top:1px solid #17131f55;margin-top:12px;padding-top:8px}.dem summary{cursor:pointer;font-weight:700;min-height:40px;line-height:40px}.dem>div{display:grid;gap:12px;justify-items:start}.dem label,.dem textarea{width:100%}.dem textarea{font:15px/1.4 ui-monospace,monospace;min-height:96px;border:2px solid var(--ink);border-radius:10px;padding:10px;background:#fff;color:inherit}.dem ol{margin:0;padding-left:22px;display:grid;gap:6px}.dem small{font-size:14px}.dem [data-x]{min-height:52px}
 .host{padding-bottom:120px!important}#cmd{position:fixed;left:0;right:0;bottom:0;z-index:1;display:flex;gap:10px;justify-content:center;background:var(--bg);border-top:3px solid var(--ink);padding:12px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}#cmd button{flex:1 1 0;max-width:620px;margin:0;min-height:60px}.host~#off{top:12px;bottom:auto}
 .tabs{display:flex;gap:8px;position:sticky;top:0;z-index:1;background:var(--bg);padding:8px 0}.tabs button{flex:1 1 0;padding:10px 6px}.tabs [aria-selected=true]{background:var(--ink);color:#fff}
 .im{display:block;margin:0 auto;max-width:100%;max-height:30vh;object-fit:contain;border-radius:8px}.im:not([src]){display:none}.flou{animation:flou linear both}@keyframes flou{from{filter:blur(34px)}to{filter:blur(0)}}.ask .im{margin-bottom:14px}.vim{max-width:180px;max-height:120px;margin:0}.tele .im{height:34vh;max-height:34vh;max-width:30vw;margin:0;flex:none}.tele .petit{height:15vh}.avecim{display:flex;gap:3vw;align-items:center}@media(max-width:760px){.host .im{max-height:17vh}.host .ask{padding:12px;font-size:21px}}.tele .petit{max-height:15vh;margin:0}.pq .im{max-height:24vh}
@@ -1303,6 +1304,37 @@ const reduire=f=>new Promise((ok,ko)=>{const i=new Image(),u=URL.createObjectURL
 const DEVOILE=8500; // durée du podium qui se dévoile
 const NB=[3,5,7]; // nombres de séries proposés
 
+/* ================= NOUVEAUX THÈMES ================= */
+// Banque en ligne : Quiz API v2, Jonathan Moreschi (https://quizzapi.jomoreschi.fr/), usage non commercial
+const BANQUE='https://quizzapi.jomoreschi.fr/api/v2/quiz',CATS={culture_generale:'Culture générale',histoire:'Histoire',geographie:'Géographie',science:'Sciences',tv_cinema:'Télé et cinéma',musique:'Musique',sport:'Sport',art_litterature:'Arts et littérature',jeux_videos:'Jeux vidéo',gastronomie:'Gastronomie',actu_politique:'Actualité et politique'};
+const net1=(x,n)=>String(x??'').replace(/\s+/g,' ').trim().slice(0,n+1);
+// une question propre {t,o,b,d}, ou null
+function question(t,bon,faux,d,b){
+  t=net1(t,180);const o=[bon,...faux].map(x=>net1(x,80));
+  if(!t||t.length>180||o.length!==4||o.some(x=>!x||x.length>80)||new Set(o.map(x=>x.toLowerCase())).size!==4)return null;
+  const r=o.shift();o.splice(b,0,r);return{t,o,b,d:d?1:0};
+}
+function demandeClaude(th,n,deja){
+  const m=n/2;
+  return `Crée un quiz en français sur le thème « ${th} », pour une soirée entre amis et en famille.
+
+Il me faut ${n} questions : ${m} faciles (0) puis ${m} difficiles (1). Pour chacune, une seule bonne réponse et trois mauvaises réponses plausibles, de même genre et de longueur proche. Vérifie chaque fait, fais une recherche si tu as un doute, et évite ce qui change avec le temps. Question : 150 caractères au plus. Réponse : 60 au plus. Pas de doublon.${deja.length?`
+
+Ces questions existent déjà, n’en reprends aucune :
+${deja.join('\n').slice(0,3500)}`:''}
+
+Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exactement sous cette forme :
+{"nom":"${th.replace(/["\\]/g,'')}","q":[["Question ?","Bonne réponse","Mauvaise 1","Mauvaise 2","Mauvaise 3",0]]}`;
+}
+// lit la réponse collée, même entourée de texte
+function lireReponse(txt){
+  const i=txt.indexOf('{'),j=txt.lastIndexOf('}');if(i<0||j<i)return null;let o;try{o=JSON.parse(txt.slice(i,j+1))}catch{return null}
+  if(!o||!Array.isArray(o.q))return null;const vus=new Set();
+  const q=o.q.slice(0,200).map((x,k)=>Array.isArray(x)?question(x[0],x[1],x.slice(2,5),+x[5]===1,Math.floor(Math.random()*4)):null).filter(x=>x&&!vus.has(x.t)&&vus.add(x.t));
+  return{nom:net1(o.nom,40).slice(0,40)||'Nouveau thème',q};
+}
+async function copier(t){try{await navigator.clipboard.writeText(t);return true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();return ok}}
+
 /* ================= MINI-JEUX ================= */
 // d : durée en secondes, u : texte du score. Un score plus grand est toujours meilleur.
 const vrg=(n,d)=>n.toFixed(d).replace('.',',');
@@ -1484,6 +1516,62 @@ function animateur(){
     else if(C.length<n)C.push(...tirer(Array(n-C.length).fill(quiz.niv),C.map(c=>c.t)).filter(c=>!C.some(x=>x.t===c.t)));
     quiz.ns=NS=n;
   }
+  // ---- banque en ligne : remplace ses propres thèmes, ne touche pas aux vôtres
+  let enCours=null;
+  const nWeb=()=>quiz.themes.reduce((n,t)=>n+(/^web-/.test(t.id)?t.q.length:0),0);
+  function banque(){
+    return enCours=enCours||(async()=>{
+      const c=window.AbortController?new AbortController():null,m=setTimeout(()=>c&&c.abort(),15000);
+      try{
+        const r=await fetch(BANQUE,c?{signal:c.signal}:{});if(!r.ok)throw 0;const d=await r.json(),T={};
+        for(const x of d.quizzes){if(!CATS[x.category]||!Array.isArray(x.badAnswers))continue;const h=parseInt(hache(String(x.id)),36),q=question(x.question,x.answer,x.badAnswers,x.difficulty==='difficile'||x.difficulty==='normal'&&h%2,(h>>3)&3);if(q)(T[x.category]=T[x.category]||[]).push(q)}
+        const avant=new Set(quiz.themes.filter(t=>/^web-/.test(t.id)).flatMap(t=>t.q.map(q=>q.t)));let n=0;
+        for(const k in CATS){if(!T[k]||T[k].length<NQ||(quiz.webno||[]).includes('web-'+k))continue;n+=T[k].filter(q=>!avant.has(q.t)).length;const t=quiz.themes.find(t=>t.id==='web-'+k);if(t)t.q=T[k];else quiz.themes.push({id:'web-'+k,nom:CATS[k]+' (en ligne)',q:T[k]})}
+        quiz.webt=Date.now();sauver();return n;
+      }finally{clearTimeout(m);enCours=null}
+    })();
+  }
+  // une fois par jour, sans rien demander
+  function banqueAuto(){if(quiz.webauto===false||Date.now()-(quiz.webt||0)<864e5)return;banque().then(()=>{if(!S&&$('#ths')){choix();const e=$('#bk');if(e)e.textContent=etatBanque()}}).catch(()=>{})}
+  const etatBanque=()=>nWeb()?`${nWeb().toLocaleString('fr-FR')} questions en ligne disponibles.`:'Pas encore chargée.';
+  // bloc « nouveaux thèmes » ; pose(theme) range le thème reçu, neuf() tire des thèmes jamais joués
+  function blocDemande(z,pose,neuf){
+    const M=mem.get(SS,'qz_dem')||{},garde=()=>mem.set(SS,'qz_dem',M);
+    z.innerHTML=`<details class="dem" ${M.o?'open':''}><summary>Demander de nouveaux thèmes</summary><div>
+      <b>Automatique</b><p id="bk">${etatBanque()}</p><button class="cl" data-x="web">${neuf?'Mettre des thèmes jamais joués':'Actualiser les questions'}</button>
+      <label class="row chk"><input type="checkbox" id="wauto" ${quiz.webauto===false?'':'checked'}> Actualiser toute seule chaque jour</label>
+      <b>Un thème précis</b><label>Votre thème<input id="dth" maxlength="60" placeholder="Harry Potter, la Bretagne, les années 90…"></label>
+      <label>Nombre de questions<select id="dnb"><option value="20">20</option><option value="40">40</option></select></label>
+      <button class="cl" data-x="claude">Demander à Claude</button>
+      <div id="dsuite" ${M.e?'':'hidden'} style="display:${M.e?'grid':'none'};gap:12px;width:100%"><ol><li>Dans Claude, envoyez la demande. Si le message est vide, collez : elle est déjà copiée.</li><li>Copiez le bloc de réponse.</li><li>Revenez ici et collez-le.</li></ol>
+      <textarea id="dtx" aria-label="Réponse de Claude" placeholder="Collez ici la réponse"></textarea><div class="row"><button class="cl" data-x="coller">Coller</button><button class="cl" data-x="ajouter">Ajouter le thème</button></div></div>
+      <p id="dms" role="status"></p><small>Banque en ligne : Quiz API v2, Jonathan Moreschi (quizzapi.jomoreschi.fr), usage non commercial.</small></div></details>`;
+    const q=x=>z.querySelector(x),dit=t=>{const e=q('#dms');if(e)e.textContent=t};q('#dth').value=M.t||'';q('#dnb').value=M.n||'20';
+    q('details').ontoggle=e=>{if(e.target.isConnected){M.o=e.target.open;garde()}};
+    q('#dth').oninput=e=>{M.t=e.target.value;garde()};q('#dnb').onchange=e=>{M.n=e.target.value;garde();e.stopPropagation()};
+    q('#wauto').onchange=e=>{quiz.webauto=e.target.checked;sauver();e.stopPropagation()};
+    const ajouter=()=>{
+      const r=lireReponse(q('#dtx').value);if(!r)return dit('Réponse illisible. Copiez tout le bloc de code, puis collez-le ici.');
+      let t=quiz.themes.find(x=>x.nom.toLowerCase()===r.nom.toLowerCase()&&!x.sp&&!x.buz&&!/^web-/.test(x.id)),n=0;
+      if(!t){if(r.q.length<NQ)return dit(`Seulement ${pl(r.q.length,'question')} utilisables, il en faut au moins ${NQ}.`);t={id:rnd(8),nom:r.nom,q:[]};quiz.themes.push(t)}
+      for(const x of r.q)if(!t.q.some(y=>y.t===x.t)){t.q.push(x);n++}
+      if(!n)return dit('Ces questions sont déjà dans le quiz.');
+      sauver();M.e=0;M.t='';garde();const msg=`« ${t.nom} » : ${pl(n,'question')} ${n>1?'ajoutées':'ajoutée'}.`,plus=pose(t)||'';
+      const e=$('#dms');if(e)e.textContent=msg+plus;const d=$('#dsuite');if(d)d.style.display='none';if($('#dtx'))$('#dtx').value='';if($('#dth'))$('#dth').value='';
+    };
+    z.onclick=async e=>{
+      const x=e.target.dataset.x;if(!x)return;
+      if(x=='web'){dit('Chargement…');e.target.disabled=true;let n=-1;try{n=await banque()}catch{}if(e.target.isConnected)e.target.disabled=false;
+        if(n<0&&!nWeb())return dit('Banque injoignable. Vérifiez internet et réessayez.');
+        const plus=neuf?neuf()||'':pose(null)||'',m=n<0?'Banque injoignable, on garde les questions déjà reçues.':n?`${n.toLocaleString('fr-FR')} nouvelles questions.`:'Vous avez déjà les dernières questions.';
+        if($('#dms'))$('#dms').textContent=m+plus;if($('#bk'))$('#bk').textContent=etatBanque()}
+      if(x=='claude'){const th=q('#dth').value.trim();if(th.length<2)return dit('Écrivez d’abord un thème.');
+        const t=quiz.themes.find(x=>x.nom.toLowerCase()===th.toLowerCase()),d=demandeClaude(th,+q('#dnb').value,t?t.q.map(q=>q.t):[]);
+        const w=open('https://claude.ai/new?q='+encodeURIComponent(d),'_blank');M.e=1;garde();q('#dsuite').hidden=false;q('#dsuite').style.display='grid';const ok=await copier(d);dit((ok?'Demande copiée.':'')+(w||window.AppTele?'':' Ouvrez Claude et collez la demande.'))}
+      if(x=='coller'){try{q('#dtx').value=await navigator.clipboard.readText();ajouter()}catch{dit('Collage bloqué ici : appuyez longuement dans la case, puis « Coller ».');q('#dtx').focus()}}
+      if(x=='ajouter')ajouter();
+    };
+  }
   function accueil(){
     NS=NB.includes(quiz.ns)?quiz.ns:5;
     app.className='';
@@ -1507,6 +1595,7 @@ function animateur(){
       <div class="row"><label class="fic"><b>Ajouter des musiques</b><input type="file" id="mfic" accept="audio/*" multiple></label><button class="cl" id="mvide">Tout retirer</button></div>
       <p id="mdit" role="status"></p><label>Les morceaux démarrent<select id="mdep"><option value="0">au début</option><option value="30">à 30 secondes</option><option value="60">à 1 minute</option><option value="h">à un endroit au hasard</option></select></label><div id="mliste"></div></section>
       <section class="ed" data-pan="q"><div class="row"><h2>Modifier les questions</h2><button class="sp cl" id="oubli">Oublier les questions déjà posées</button><button class="cl" id="ex">Tout remettre à zéro</button></div>
+      <div id="zdem"></div>
       <div class="set"><label>Thème à modifier<select id="th"></select></label><div class="row" style="align-items:end"><button id="nt" class="cl">Nouveau thème</button><button id="nb" class="cl">Nouveau blind test</button><button id="dt" class="cl">Supprimer ce thème</button></div></div>
       <label>Nom du thème<input id="nom" maxlength="40"></label>
       <label id="bpl">Lien de la playlist Spotify, facultatif<input id="pl" maxlength="300" placeholder="https://open.spotify.com/playlist/…"></label><p id="mpl" role="status"></p>
@@ -1525,7 +1614,7 @@ function animateur(){
     sur($('#oubli'),'Confirmer ?',()=>{mem.set(LS,'qz_qvues',null);mem.set(LS,'qz_tvus',null);$('#oubli').textContent='C’est oublié'});
     sur($('#mvide'),'Confirmer ?',async()=>{const F=quiz.fic;quiz.fic=[];serieAuto();sauver();for(const f of F)await sons(s=>s.delete(f.id)).catch(()=>{});$('#mvide').textContent='Tout retirer';$('#mdit').textContent='';musiques();choix();liste()});musiques();
     sur($('#ex'),'Effacer mes changements ?',()=>{const f=quiz.fic,m=quiz.mdep;quiz=structuredClone(EXEMPLE);quiz.recus=EXEMPLE.themes.map(t=>t.id);quiz.fic=f;if(m!==undefined)quiz.mdep=m;serieAuto();cur=0;sauver();accueil()});
-    sur($('#dt'),'Confirmer ?',()=>{const id=quiz.themes[cur].id;quiz.themes.splice(cur,1);quiz.choix=quiz.choix.filter(c=>c.t!==id);if(!quiz.themes.length)quiz.themes.push({id:rnd(8),nom:'Nouveau thème',q:[]});cur=0;sauver();$('#dt').textContent='Supprimer ce thème';choix();liste()});
+    sur($('#dt'),'Confirmer ?',()=>{const id=quiz.themes[cur].id;if(/^web-/.test(id))quiz.webno=[...(quiz.webno||[]),id];quiz.themes.splice(cur,1);quiz.choix=quiz.choix.filter(c=>c.t!==id);if(!quiz.themes.length)quiz.themes.push({id:rnd(8),nom:'Nouveau thème',q:[]});cur=0;sauver();$('#dt').textContent='Supprimer ce thème';choix();liste()});
     $('#nb').onclick=()=>{quiz.themes.push({id:rnd(8),nom:'Mon blind test',sp:1,q:Array.from({length:NQ},()=>({t:'Quel est ce titre ?',o:['','','',''],b:0,d:0,w:1}))});cur=quiz.themes.length-1;sauver();choix();liste();$('#nom').focus();$('#nom').select()};
     $('#nt').onclick=()=>{quiz.themes.push({id:rnd(8),nom:'Nouveau thème',q:Array.from({length:NQ},()=>({t:'',o:['','','',''],b:0,d:0}))});cur=quiz.themes.length-1;sauver();choix();liste();$('#nom').focus();$('#nom').select()};
     $('#th').onchange=e=>{cur=+e.target.value;liste()};
@@ -1548,6 +1637,7 @@ function animateur(){
       else return;sauver();choix()};
     $('#add').onclick=()=>{const Q=quiz.themes[cur].q;const der=Q.at(-1);Q.push({t:der?.w?der.t:'',o:['','','',''],b:0,d:der?.d||0,...(der?.w?{w:1}:{})});sauver();choix();liste();$('#q'+(Q.length-1)).focus()};
     $('#fj').onsubmit=e=>{e.preventDefault();const c=$('#cj').value.trim().toUpperCase();if(!bonCode(c))return $('#ej').textContent='Ce code n’est pas valable. Il contient 6 lettres et chiffres.';location.hash=c};
+    blocDemande($('#zdem'),t=>{if(t)cur=quiz.themes.indexOf(t);choix();liste();return t?' Il est dans la liste des thèmes.':''});banqueAuto();
     $('#open').onclick=ouvrir;boutonsTele();
     const R=mem.get(LS,'qz_reprise');
     if(R&&R.S&&Date.now()-R.t<6*36e5&&RELAIS[String(R.S.code)[0]]){
@@ -1562,7 +1652,7 @@ function animateur(){
     document.querySelectorAll('#niv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===un));
     $('#exn').textContent={F:'10 questions faciles par série.',M:'5 questions faciles, puis 5 difficiles.',D:'10 questions difficiles par série.','':'Les niveaux varient selon les séries.'}[un];
     const tuile=t=>{const p=C.findIndex(c=>c.t===t.id),ok=pret(t,p>=0?C[p].n:quiz.niv);return`<button data-i="${esc(t.id)}" aria-pressed="${p>=0}" class="${p>=0?'c'+p%4:''}"><b>${p>=0?p+1:'+'}</b><span>${esc(t.nom||'Sans titre')}${ok?'':'<small>Pas assez de questions à ce niveau</small>'}${bt(t)?`<small>${genre(t)}</small>`:''}</span></button>`},bt=t=>blind(t)||t.buz||t.q.some(q=>q.a||q.m||q.w),genre=t=>t.buz?'Au buzzer avec votre playlist':auto(t)?'La musique part toute seule':(n=>n?n===t.q.length?'Vos musiques, lancées toutes seules':`${pl(n,'morceau').replace('morceaus','morceaux')} sur ${t.q.length} en automatique`:'Vrais titres, avec Spotify')(t.q.filter(q=>q.a||morceau(q)).length);
-    $('#ths').innerHTML='<b class="gr">Quiz</b>'+quiz.themes.filter(t=>!bt(t)).map(tuile).join('')+'<b class="gr">Blind test</b>'+quiz.themes.filter(bt).map(tuile).join('');
+    $('#ths').innerHTML='<b class="gr">Quiz</b>'+quiz.themes.filter(t=>!bt(t)&&!/^web-/.test(t.id)).map(tuile).join('')+(nWeb()?'<b class="gr">Banque en ligne</b>'+quiz.themes.filter(t=>/^web-/.test(t.id)).map(tuile).join(''):'')+'<b class="gr">Blind test</b>'+quiz.themes.filter(bt).map(tuile).join('');
     $('#ser').innerHTML=C.map((c,i)=>`<li><b>${i+1}</b><span>${esc(theme(c.t).nom||'Sans titre')}</span>${theme(c.t).buz?'Au buzzer':`<select id="n${i}" data-i="${i}" aria-label="Niveau de la série ${i+1}">${Object.entries(NIV).map(([k,v])=>`<option value="${k}" ${k===c.n?'selected':''}>${v}</option>`).join('')}</select>`}<button class="cl" data-a="up" data-i="${i}" ${i?'':'disabled'}>Monter</button><button class="cl" data-a="del" data-i="${i}">Retirer</button></li>`).join('');
     $('#bpar').hidden=!quiz.parties.length;
     $('#par').innerHTML=quiz.parties.map((p,i)=>`<span class="sv"><button class="cl" data-c="${i}">${esc(p.nom)}</button><button class="cl" data-x="${i}" aria-label="Supprimer la partie ${esc(p.nom)}">×</button></span>`).join('');
@@ -1829,6 +1919,9 @@ function animateur(){
     const lignes=()=>{$('#ose').innerHTML=S.ch.map((c,i)=>i<d?'':`<li><b>${i+1}</b><select id="ot${i}" data-i="${i}" data-q="t" aria-label="Thème de la série ${i+1}">${quiz.themes.map(t=>`<option value="${esc(t.id)}" ${t.id===c.t?'selected':''} ${joue(t.id)&&t.id!==c.t?'disabled':''}>${esc(t.nom||'Sans titre')}${joue(t.id)?' (déjà joué)':''}</option>`).join('')}</select>${theme(c.t)?.buz?'<span>Au buzzer</span>':`<select id="on${i}" data-i="${i}" data-q="n" aria-label="Niveau de la série ${i+1}">${Object.entries(NIV).map(([k,v])=>`<option value="${k}" ${k===c.n?'selected':''}>${v}</option>`).join('')}</select>`}</li>`).join('')};
     const poser=(ch,m)=>{recomposer(ch,d);garder();diffuser();lignes();apres();err(m||'')};
     lignes();
+    const z=document.createElement('div');$('#autres').after(z);
+    blocDemande(z,t=>{if(!t)return'';const n=[S.ch[d].n,'M','F','D'].find(n=>pret(t,n));if(!n)return' Pas assez de questions d’un même niveau pour une série.';const ch=structuredClone(S.ch);ch[d]={t:t.id,n};poser(ch);return` Placé en série ${d+1}.`},
+      ()=>{const r=S.ch.slice(d),n=tirer(r.map(c=>c.n),S.ch.map(c=>c.t));if(n.length==r.length){poser([...S.ch.slice(0,d),...n]);return' Les prochaines séries ont changé.'}});
     $('#ose').onchange=e=>{
       const {i,q}=e.target.dataset,v=e.target.value,ch=structuredClone(S.ch),id=e.target.id;let m='';err('');
       if(q=='n')ch[i].n=v;
