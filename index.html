@@ -14219,77 +14219,54 @@ var mqtt = (() => {
       g.gain.value = 1.5;
       s.connect(f).connect(g).connect(sortie());
       s.start();
-      [[0.7, 1500, 2500], [1.5, 1800, 2700]].forEach(([t, x, y]) => {
-        const o = a.createOscillator(), v = a.createGain(), T = a.currentTime + t;
-        o.frequency.setValueAtTime(x, T);
-        o.frequency.exponentialRampToValueAtTime(y, T + 0.18);
-        o.frequency.exponentialRampToValueAtTime(x, T + 0.42);
-        v.gain.setValueAtTime(0, T);
-        v.gain.linearRampToValueAtTime(0.09, T + 0.05);
-        v.gain.linearRampToValueAtTime(0, T + 0.45);
-        o.connect(v).connect(sortie());
-        o.start(T);
-        o.stop(T + 0.5);
-      });
     } catch (e) {
     }
+  }, piste2 = function(m) {
+    const p = PISTES[m];
+    if (p && (p.b || Date.now() - p.t < 2e4)) return p.b;
+    const x = PISTES[m] = { t: Date.now() };
+    fetch(adr().replace(/[^/]*$/, "") + FOND[m][0]).then((r) => {
+      if (!r.ok) throw 0;
+      return r.arrayBuffer();
+    }).then((b) => new Promise((ok, ko) => audio().decodeAudioData(b, ok, ko))).then((b) => {
+      x.b = b;
+    }).catch(() => {
+    });
   }, fond2 = function(m) {
     if (fd && fd.m === m) return;
-    if (fd) {
-      clearInterval(fd.t);
-      const g2 = fd.g, a2 = audio();
+    if (m && (audio().state !== "running" || !piste2(m))) m = "";
+    if (fd && fd.m !== m) {
+      const { g: g2, o: o2 } = fd, a2 = audio();
       g2.gain.cancelScheduledValues(a2.currentTime);
       g2.gain.setTargetAtTime(0, a2.currentTime, 0.25);
-      setTimeout(() => g2.disconnect(), 1500);
+      o2.stop(a2.currentTime + 1.5);
       fd = null;
     }
     if (!m) return;
-    const a = audio();
-    if (a.state !== "running") return;
-    const F = FOND[m], g = a.createGain(), pas = 60 / F.b / 2;
+    const a = audio(), g = a.createGain(), o = a.createBufferSource(), [, L, v] = FOND[m];
+    o.buffer = piste2(m);
+    o.loop = true;
+    o.loopStart = 0.1;
+    o.loopEnd = 0.1 + L;
     g.gain.setValueAtTime(0, a.currentTime);
-    g.gain.setTargetAtTime(F.v, a.currentTime, 0.6);
-    g.connect(sortie());
-    let n = 0, t = a.currentTime + 0.1;
-    const note = (k, T, l, v, type) => {
-      const o = a.createOscillator(), e = a.createGain();
-      o.type = type;
-      o.frequency.value = 440 * 2 ** ((k - 69) / 12);
-      e.gain.setValueAtTime(0, T);
-      e.gain.linearRampToValueAtTime(v, T + 0.015);
-      e.gain.exponentialRampToValueAtTime(1e-3, T + l);
-      o.connect(e).connect(g);
-      o.start(T);
-      o.stop(T + l + 0.02);
-    };
-    const chut = (T, v) => {
-      const s = a.createBufferSource(), f = a.createBiquadFilter(), e = a.createGain();
-      s.buffer = souffle();
-      f.type = "highpass";
-      f.frequency.value = 6500;
-      e.gain.setValueAtTime(v, T);
-      e.gain.exponentialRampToValueAtTime(1e-3, T + 0.05);
-      s.connect(f).connect(e).connect(g);
-      s.start(T, Math.random() * 0.8, 0.06);
-    };
-    const plan = () => {
-      if (t < a.currentTime) t = a.currentTime + 0.05;
-      while (t < a.currentTime + 1.6) {
-        const c = F.c[Math.floor(n / 8) % 4], i = n % 8, j = m === "jeu";
-        if (j ? i % 2 === 0 || i === 7 : i % 4 === 0) note(c[0], t, j ? pas * 1.5 : pas * 3.6, 0.55, j ? "triangle" : "sine");
-        note(c[1 + [0, 2, 3, 1, 2, 3, 1, 2][i]] + (!j && i > 4 ? 12 : 0), t, pas * (j ? 1.1 : 2.4), j ? 0.26 : 0.3, "triangle");
-        if (j) chut(t, i % 2 ? 0.28 : 0.12);
-        n++;
-        t += pas;
-      }
-    };
-    plan();
-    fd = { m, g, t: setInterval(plan, 500) };
+    g.gain.setTargetAtTime(v, a.currentTime, 0.5);
+    o.connect(g).connect(sortie());
+    o.start(0, 0.1);
+    fd = { m, g, o };
+  }, fanfare2 = function() {
+    const b = piste2("fanfare");
+    if (!b) return bruit2("go");
+    const a = audio(), o = a.createBufferSource(), g = a.createGain();
+    g.gain.value = FOND.fanfare[2];
+    o.buffer = b;
+    o.connect(g).connect(sortie());
+    o.start();
   }, ambiance2 = function(E, oui) {
     if (!E || !oui) {
       fond2("");
       return;
     }
+    piste2("fanfare");
     fond2(E.mu === false || E.snd || E.mg && E.mg.g === "chrono" && E.ph === "mj" || E.ph === "attente" || E.ph === "fin" ? "" : E.ph === "question" || E.ph === "mj" ? "jeu" : "calme");
     const k = E.ph + "/" + E.i + "/" + E.k + "/" + (E.mg ? E.mg.id : "");
     if (k === ambVu) return;
@@ -14738,6 +14715,12 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         }
       }
     }
+    if (quiz.lot < 3) {
+      quiz.themes = quiz.themes.filter((t) => !(t.q.length && t.q.every((q) => q.m && !q.a)));
+      for (const t of quiz.themes) t.q = t.q.filter((q) => !q.m || q.a);
+      quiz.choix = (quiz.choix || []).filter((c) => quiz.themes.some((t) => t.id === c.t));
+      quiz.lot = 3;
+    }
     let PHO = {}, cleH = null;
     const tvs = /* @__PURE__ */ new Map(), qui = (n) => Object.keys((S == null ? void 0 : S.J) || {}).find((i) => S.J[i].p === n);
     portrait = (n) => {
@@ -14836,10 +14819,11 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     const manuel = (q) => !!q && !!q.w && !q.a && !q.z;
     const auto = (t) => !t.buz && t.q.length > 0 && t.q.every((q) => q.a || q.m), blind = (t) => !!t.sp || auto(t);
     const musical = (t) => !!t && !!(blind(t) || t.buz);
+    const reel = (t, n) => !!t.sp && !t.rep && !t.buz && t.q.some((q) => q.w) && [0, 1].every((d) => valides(t, d).filter((q) => q.a).length >= BESOIN[n][d]);
     const tirer = (nivs, evite = [], mus = []) => {
       const pris = [], vuT = mem.get(LS, "qz_tvus") || {};
       return nivs.map((n, i) => {
-        const p = melange(quiz.themes.filter((t2) => !t2.buz && (mus[i] ? blind(t2) : !t2.sp) && pret(t2, n) && !pris.includes(t2.id)).map((t2) => t2.id)), t = p.sort((a, b) => evite.includes(a) - evite.includes(b) || (vuT[a] || 0) - (vuT[b] || 0))[0];
+        const p = melange(quiz.themes.filter((t2) => !t2.buz && (mus[i] ? blind(t2) : !t2.sp || reel(t2, n)) && pret(t2, n) && !pris.includes(t2.id)).map((t2) => t2.id)), R = mus[i] ? p.filter((id) => reel(theme(id), n)) : [], t = p.sort((a, b) => R.includes(b) - R.includes(a) || evite.includes(a) - evite.includes(b) || (vuT[a] || 0) - (vuT[b] || 0))[0];
         pris.push(t);
         return t && { t, n };
       }).filter(Boolean);
@@ -14870,7 +14854,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       S.niv = ch.map((c) => theme(c.t).buz ? "Au buzzer" : NIV[c.n]);
       S.qs = ch.flatMap((c) => theme(c.t).buz ? Array.from({ length: NQ }, () => ({ t: "Quel est ce titre ?", o: [], b: 1, z: 1 })) : [0, 1].flatMap((d) => {
         const v = valides(theme(c.t), d), k = BESOIN[c.n][d];
-        return v.length > k ? melange(v).sort((a, b) => (vuQ[cleQ(a)] || 0) - (vuQ[cleQ(b)] || 0)).slice(0, k) : v.slice(0, k);
+        return v.length > k ? melange(v).sort((a, b) => !!b.a - !!a.a || (vuQ[cleQ(a)] || 0) - (vuQ[cleQ(b)] || 0)).slice(0, k) : v.slice(0, k);
       }));
     }
     function serieAuto() {
@@ -15231,6 +15215,16 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           musiques();
           vuePc("nav");
         }
+      }
+    }).catch(() => {
+    }).then(() => S ? 0 : chargerNav(() => {
+    })).then((n) => {
+      if (!n) return;
+      vuFic = /* @__PURE__ */ new Map();
+      if (!S && $("#ths")) {
+        choix();
+        musiques();
+        vuePc("nav");
       }
     }).catch(() => {
     });
@@ -17798,8 +17792,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           ping();
           bande();
           if (g && (E == null ? void 0 : E.ph) == "salon") {
-            melodie2("200 C5 E5 G5:2");
-            setTimeout(() => (E == null ? void 0 : E.ph) == "salon" && arret(), 1400);
+            bruit2("go");
           }
         }, () => {
         });
@@ -17859,8 +17852,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           jn(3e3, () => bruit2("touche"));
           jn(4200, () => bruit2("roule"));
           jn(5800, () => {
-            melodie2("210 G4:.5 G4:.5 G4:.5 C5:1.5 G4:.5 C5:.5 E5:3");
-            setTimeout(() => arret(), 2600);
+            fanfare2();
             bravo2();
           });
         }
@@ -17871,7 +17863,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       }
     }
   };
-  var melodie = melodie2, garderVivant = garderVivant2, bruit = bruit2, ticTac = ticTac2, bravo = bravo2, fond = fond2, ambiance = ambiance2, ecrireCd = ecrireCd2, troisDeuxUn = troisDeuxUn2, brancherPhoto = brancherPhoto2, question = question2, demandeClaude = demandeClaude2, lireReponse = lireReponse2, mini = mini2, memeTitre = memeTitre2, etiquetteDe = etiquetteDe2, md5 = md52, indexer = indexer2, chercherNav = chercherNav2, repliques = repliques2, wav = wav2, mono = mono2, clipDistant = clipDistant2, animateur = animateur2, joueur = joueur2, ecranTele = ecranTele2;
+  var melodie = melodie2, garderVivant = garderVivant2, bruit = bruit2, ticTac = ticTac2, bravo = bravo2, piste = piste2, fond = fond2, fanfare = fanfare2, ambiance = ambiance2, ecrireCd = ecrireCd2, troisDeuxUn = troisDeuxUn2, brancherPhoto = brancherPhoto2, question = question2, demandeClaude = demandeClaude2, lireReponse = lireReponse2, mini = mini2, memeTitre = memeTitre2, etiquetteDe = etiquetteDe2, md5 = md52, indexer = indexer2, chercherNav = chercherNav2, repliques = repliques2, wav = wav2, mono = mono2, clipDistant = clipDistant2, animateur = animateur2, joueur = joueur2, ecranTele = ecranTele2;
   const RELAIS = { A: "wss://broker.emqx.io:8084/mqtt", B: "wss://broker.hivemq.com:8884/mqtt" };
   let NS = 5;
   const NQ = 10;
@@ -18518,28 +18510,6 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       { "t": "Dans quel pays se trouve Chichén Itzá ?", "o": ["La Bolivie", "Le Guatemala", "Le Mexique", "Le Pérou"], "b": 2, "d": 1, "n": 1 },
       { "t": "Quel château bavarois a inspiré celui de la Belle au bois dormant ?", "o": ["Linderhof", "Hohenzollern", "Heidelberg", "Neuschwanstein"], "b": 3, "d": 1, "n": 1 }
     ] },
-    { "id": "t20", "nom": "Blind test", "q": [
-      { "t": "Quel est cet air ?", "o": ["Alouette", "Frère Jacques", "Une souris verte", "Au clair de la lune"], "b": 1, "d": 0, "m": "150 C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2" },
-      { "t": "Quel est cet air ?", "o": ["Au clair de la lune", "Frère Jacques", "Dodo, l’enfant do", "À la claire fontaine"], "b": 0, "d": 0, "m": "130 C4 C4 C4 D4 E4:2 D4:2 C4 E4 D4 D4 C4:4 C4 C4 C4 D4 E4:2 D4:2 C4 E4 D4 D4 C4:4" },
-      { "t": "Quel est cet air ?", "o": ["La Marseillaise", "L’Hymne à l’amour", "Le Printemps (Vivaldi)", "Ode à la joie (Beethoven)"], "b": 3, "d": 0, "m": "140 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2" },
-      { "t": "Quel est cet air ?", "o": ["Douce nuit", "Vive le vent", "Mon beau sapin", "Il est né, le divin enfant"], "b": 1, "d": 0, "m": "190 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2" },
-      { "t": "Quel est cet air ?", "o": ["Joyeux anniversaire", "Bon voyage, monsieur Dumollet", "Vive le vent", "Ce n’est qu’un au revoir"], "b": 0, "d": 0, "m": "120 G4:.75 G4:.25 A4 G4 C5 B4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 B4 A4 F5:.75 F5:.25 E5 C5 D5 C5:2" },
-      { "t": "Quel est cet air ?", "o": ["Le Lac des cygnes (Tchaïkovski)", "La Lettre à Élise (Beethoven)", "Clair de lune (Debussy)", "La Marche turque (Mozart)"], "b": 1, "d": 0, "m": "300 E5 D#5 E5 D#5 E5 B4 D5 C5 A4:2 r C4 E4 A4 B4:2 r E4 G#4 B4 C5:2 r E4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4:2 r C4 E4 A4 B4:2 r E4 C5 B4 A4:3" },
-      { "t": "Quel est cet air ?", "o": ["La Madelon", "La Marseillaise", "God Save the King", "Le Chant des partisans"], "b": 1, "d": 0, "m": "110 D4:.25 D4:.75 D4:.25 G4 G4 A4 A4 D5:1.5 B4:.5 G4:.75 G4:.25 B4:.75 G4:.25 E4 C5:2 A4:.75 F#4:.25 G4:2" },
-      { "t": "Quel est cet air ?", "o": ["La 40e Symphonie (Mozart)", "La 5e Symphonie (Beethoven)", "La Chevauchée des Walkyries (Wagner)", "Carmina Burana (Orff)"], "b": 1, "d": 0, "m": "220 G4 G4 G4 D#4:5 r F4 F4 F4 D4:6 r G4 G4 G4 D#4 G#4 G#4 G#4 G4 D#5 D#5 D#5 C5:4" },
-      { "t": "Quel est cet air ?", "o": ["L’Ave Maria (Schubert)", "Le Beau Danube bleu (Strauss)", "La Marche funèbre (Chopin)", "La Marche nuptiale de Wagner"], "b": 3, "d": 0, "m": "80 G4 C5:.75 C5:.25 C5:2 G4 D5:.75 B4:.25 C5:2 G4 C5:.75 F5:.25 F5 E5:.75 D5:.25 C5 B4:.75 C5:.25 D5:2" },
-      { "t": "Quel est cet air ?", "o": ["J’ai du bon tabac", "Il était un petit navire", "Sur le pont d’Avignon", "Savez-vous planter les choux ?"], "b": 2, "d": 0, "m": "180 F4 F4 F4:2 G4 G4 G4:2 A4 A#4 C5 F4 E4 F4 G4 C4 F4 F4 F4:2 G4 G4 G4:2 A4 A#4 C5 F4 G4 E4 F4:2" },
-      { "t": "Quel est cet air ?", "o": ["La Petite Musique de nuit (Mozart)", "La Marche turque (Mozart)", "La Truite (Schubert)", "La Marche de Radetzky (Strauss)"], "b": 0, "d": 1, "m": "130 G4 r:.5 D4:.5 G4 r:.5 D4:.5 G4:.5 D4:.5 G4:.5 B4:.5 D5:2 C5 r:.5 A4:.5 C5 r:.5 A4:.5 C5:.5 A4:.5 F#4:.5 A4:.5 D4:2" },
-      { "t": "Quel est cet air ?", "o": ["Dans l’antre du roi de la montagne (Grieg)", "Une nuit sur le mont Chauve (Moussorgski)", "L’Apprenti sorcier (Dukas)", "La Danse macabre (Saint-Saëns)"], "b": 0, "d": 1, "m": "240 B3 C#4 D4 E4 F#4 D4 F#4:2 F4 C#4 F4:2 E4 C4 E4:2 B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4 F#4 A4:4" },
-      { "t": "Quel est cet air ?", "o": ["La donna è mobile (Verdi)", "L’air du Toréador (Bizet)", "L’air du Barbier de Séville (Rossini)", "La Habanera (Bizet)"], "b": 1, "d": 1, "m": "110 C5 D5:.75 C5:.25 A4 A4 A4:.75 G4:.25 A4:.75 A#4:.25 A4:2 A#4 G4:.75 C5:.25 A4:2 F4 D4:.75 G4:.25 C4:2" },
-      { "t": "Quel est cet air ?", "o": ["La Danse macabre (Saint-Saëns)", "Adagio d’Albinoni", "La Marche funèbre (Chopin)", "Toccata et fugue en ré mineur (Bach)"], "b": 3, "d": 1, "m": "80 A4:.25 G4:.25 A4:2 r:.5 G4:.25 F4:.25 E4:.25 D4:.25 C#4:.5 D4:2 r A3:.25 G3:.25 A3:2 r:.5 E3:.5 F3:.5 C#3:.5 D3:2" },
-      { "t": "Quel est cet air ?", "o": ["Le Printemps (Vivaldi)", "La Petite Musique de nuit (Mozart)", "Le Canon de Pachelbel", "L’Hiver (Vivaldi)"], "b": 0, "d": 1, "m": "105 E4:.5 G#4:.5 G#4:.5 G#4:.5 F#4:.25 E4:.25 B4:1.5 B4:.25 A4:.25 G#4:.5 G#4:.5 G#4:.5 F#4:.25 E4:.25 B4:1.5 B4:.25 A4:.25 G#4:.5 A4:.25 B4:.25 A4:.5 G#4:.5 F#4" },
-      { "t": "Quel est cet air ?", "o": ["Le Beau Danube bleu (Strauss)", "La Valse de l’Empereur (Strauss)", "La Valse des fleurs (Tchaïkovski)", "La Marche de Radetzky (Strauss)"], "b": 0, "d": 1, "m": "170 D4 D4 F#4 A4 A4:2 A5 A5:2 F#5 F#5:2 D4 D4 F#4 A4 A4:2 A5 A5:2 G5 G5:2" },
-      { "t": "Quel est cet air ?", "o": ["Le Canon de Pachelbel", "L’Ave Maria (Schubert)", "L’Aria de Bach", "Adagio d’Albinoni"], "b": 0, "d": 1, "m": "100 F#5:2 E5:2 D5:2 C#5:2 B4:2 A4:2 B4:2 C#5:2 D5:2 C#5:2 B4:2 A4:2 G4:2 F#4:2 G4:2 E4:2" },
-      { "t": "Quel est cet air ?", "o": ["Le Cygne (Saint-Saëns)", "Le Lac des cygnes (Tchaïkovski)", "Gymnopédie n° 1 (Satie)", "Casse-Noisette (Tchaïkovski)"], "b": 1, "d": 1, "m": "90 F#5:2 B4:.5 C#5:.5 D5:.5 E5:.5 F#5:1.5 D5:.5 F#5:1.5 D5:.5 F#5:1.5 B4:.5 D5:.5 B4:.5 G4:.5 D5:.5 B4:2" },
-      { "t": "Quel est cet air ?", "o": ["La Symphonie pathétique (Tchaïkovski)", "La Symphonie du Nouveau Monde (Dvořák)", "Peer Gynt : Au matin (Grieg)", "La Moldau (Smetana)"], "b": 1, "d": 1, "m": "60 E4:.75 G4:.25 G4 E4:.75 D4:.25 C4 D4:.75 E4:.25 G4:.75 E4:.25 D4:2 E4:.75 G4:.25 G4 E4:.75 D4:.25 C4 D4:.75 E4:.25 D4:.75 C4:.25 C4:2" },
-      { "t": "Quel est cet air ?", "o": ["Rêverie (Schumann)", "La Berceuse (Brahms)", "Clair de lune (Debussy)", "L’Ave Maria (Schubert)"], "b": 1, "d": 1, "m": "85 E4:.5 E4:.5 G4:2 E4:.5 E4:.5 G4:2 E4:.5 G4:.5 C5 B4 A4 A4 G4 D4:.5 E4:.5 F4 D4 D4:.5 E4:.5 F4:2" }
-    ] },
     { "id": "t21", "nom": "Blind test au buzzer", "buz": 1, "q": [] },
     { "id": "t22", "nom": "Blind test années 80", "sp": 1, "q": [
       { "t": "Quel est ce titre ?", "o": ["Take On Me, a-ha", "Like a Virgin, Madonna", "Girls Just Want to Have Fun, Cyndi Lauper", "Billie Jean, Michael Jackson"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7J1uxwnxfQLu4APicE5Rnj" },
@@ -18672,30 +18642,6 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Les Dents de la mer", "Gladiator", "Le Parrain", "Le Fabuleux Destin d’Amélie Poulain"], "b": 2, "d": 1, "w": "The Godfather Love Theme, Nino Rota" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Parrain", "Les Dents de la mer", "Retour vers le futur", "Gladiator"], "b": 2, "d": 1, "w": "Back to the Future Theme, Alan Silvestri" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Interstellar", "Le Bon, la Brute et le Truand", "Friends", "Pulp Fiction"], "b": 2, "d": 1, "w": "I’ll Be There for You, The Rembrandts", "l": "https://open.spotify.com/track/15tHagkk8z306XkyOHqiip" }
-    ] },
-    { "id": "t28", "nom": "Blind test Noël", "q": [
-      { "t": "Quel est cet air ?", "o": ["Mon beau sapin", "Les anges dans nos campagnes", "Ce n’est qu’un au revoir", "Vive le vent"], "b": 3, "d": 0, "m": "190 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2" },
-      { "t": "Quel est cet air ?", "o": ["Douce nuit", "Joy to the World", "Vive le vent", "Mon beau sapin"], "b": 0, "d": 0, "m": "100 G4:1.5 A4:.5 G4 E4:3 G4:1.5 A4:.5 G4 E4:3 D5:2 D5 B4:3 C5:2 C5 G4:3" },
-      { "t": "Quel est cet air ?", "o": ["Les anges dans nos campagnes", "Ce n’est qu’un au revoir", "Mon beau sapin", "Carol of the Bells"], "b": 2, "d": 0, "m": "105 G4 C5:.75 C5:.25 C5 D5 E5:.75 E5:.25 E5:1.5 E5:.5 D5:.5 E5:.5 F5 B4 D5 C5:2" },
-      { "t": "Quel est cet air ?", "o": ["Ce n’est qu’un au revoir", "Carol of the Bells", "Les anges dans nos campagnes", "Deck the Halls"], "b": 2, "d": 0, "m": "120 A4 A4 A4 C5 C5:1.5 A#4:.5 A4:2 A4 G4 A4 C5 A4:1.5 G4:.5 F4:2" },
-      { "t": "Quel est cet air ?", "o": ["Douce nuit", "We Wish You a Merry Christmas", "Joy to the World", "Vive le vent"], "b": 1, "d": 0, "m": "170 G4 C5 C5:.5 D5:.5 C5:.5 B4:.5 A4 A4 A4 D5 D5:.5 E5:.5 D5:.5 C5:.5 B4 G4 G4 E5 E5:.5 F5:.5 E5:.5 D5:.5 C5 A4 G4:.5 G4:.5 A4 D5 B4 C5:2" },
-      { "t": "Quel est cet air ?", "o": ["We Wish You a Merry Christmas", "Douce nuit", "Joy to the World", "Adeste Fideles"], "b": 3, "d": 0, "m": "125 G4 G4:2 D4 G4 A4:2 D4:2 B4 A4 B4 C5 B4:2 A4 G4 G4:2 F#4 E4 F#4 G4 A4 B4 F#4:2 E4 D4:3" },
-      { "t": "Quel est cet air ?", "o": ["Vive le vent", "Mon beau sapin", "Les anges dans nos campagnes", "Joy to the World"], "b": 3, "d": 0, "m": "170 C5:2 B4:1.5 A4:.5 G4:3 F4 E4:2 D4:2 C4:3 G4 A4:3 A4 B4:3 B4 C5:4" },
-      { "t": "Quel est cet air ?", "o": ["Deck the Halls", "Adeste Fideles", "We Wish You a Merry Christmas", "Douce nuit"], "b": 0, "d": 0, "m": "180 C5:1.5 A#4:.5 A4 G4 F4 G4 A4 F4 G4:.5 A4:.5 A#4:.5 G4:.5 A4:1.5 G4:.5 F4 E4 F4:2" },
-      { "t": "Quel est cet air ?", "o": ["Carol of the Bells", "Ce n’est qu’un au revoir", "Deck the Halls", "Adeste Fideles"], "b": 1, "d": 0, "m": "110 C4 F4:1.5 F4:.5 F4 A4 G4:1.5 F4:.5 G4 A4 F4:1.5 F4:.5 A4 C5 D5:3" },
-      { "t": "Quel est cet air ?", "o": ["Deck the Halls", "Carol of the Bells", "Adeste Fideles", "We Wish You a Merry Christmas"], "b": 1, "d": 0, "m": "180 A#4 A4:.5 A#4:.5 G4 A#4 A4:.5 A#4:.5 G4 A#4 A4:.5 A#4:.5 G4 A#4 A4:.5 A#4:.5 G4" }
-    ] },
-    { "id": "t29", "nom": "Blind test airs du monde", "q": [
-      { "t": "Quel est cet air ?", "o": ["God Save the King", "J’ai du bon tabac", "Ah ! vous dirai-je, maman", "Oh When the Saints"], "b": 2, "d": 0, "m": "140 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2" },
-      { "t": "Quel est cet air ?", "o": ["Oh When the Saints", "J’ai du bon tabac", "Amazing Grace", "La Cucaracha"], "b": 1, "d": 0, "m": "170 C4 D4 E4 C4 D4:2 D4 E4 F4:2 F4:2 E4:2 E4:2 C4 D4 E4 C4 D4:2 D4 E4 F4:2 G4:2 C4:4" },
-      { "t": "Quel est cet air ?", "o": ["Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre", "Ah ! vous dirai-je, maman", "Alouette, gentille alouette"], "b": 3, "d": 0, "m": "130 G4:1.5 A4:.5 B4 B4 A4:.5 G4:.5 A4:.5 B4:.5 G4 D4 G4:1.5 A4:.5 B4 B4 A4:.5 G4:.5 A4:.5 B4:.5 G4:2" },
-      { "t": "Quel est cet air ?", "o": ["Ah ! vous dirai-je, maman", "God Save the King", "Malbrough s’en va-t-en guerre", "J’ai du bon tabac"], "b": 2, "d": 0, "m": "260 C4 E4:2 E4 E4 D4 E4 F4:3 E4:2 E4 D4:2 D4 D4 C4 D4 E4:3 C4:2" },
-      { "t": "Quel est cet air ?", "o": ["La Cucaracha", "Korobeïniki, l’air de « Tetris »", "Alouette, gentille alouette", "Le french cancan (Offenbach)"], "b": 0, "d": 0, "m": "150 C4:.5 C4:.5 C4:.5 F4:1.5 A4 C4:.5 C4:.5 C4:.5 F4:1.5 A4:1.5 F4 F4:.5 E4:.5 E4:.5 D4:.5 D4:.5 C4:2" },
-      { "t": "Quel est cet air ?", "o": ["Amazing Grace", "La Cucaracha", "Korobeïniki, l’air de « Tetris »", "Oh When the Saints"], "b": 3, "d": 0, "m": "190 C4 E4 F4 G4:4 r C4 E4 F4 G4:4 r C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:4" },
-      { "t": "Quel est cet air ?", "o": ["J’ai du bon tabac", "God Save the King", "Oh When the Saints", "Amazing Grace"], "b": 1, "d": 0, "m": "100 C4 C4 D4 B3:1.5 C4:.5 D4 E4 E4 F4 E4:1.5 D4:.5 C4 D4 C4 B3 C4:3" },
-      { "t": "Quel est cet air ?", "o": ["Alouette, gentille alouette", "Korobeïniki, l’air de « Tetris »", "Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre"], "b": 1, "d": 0, "m": "145 E5 B4:.5 C5:.5 D5 C5:.5 B4:.5 A4 A4:.5 C5:.5 E5 D5:.5 C5:.5 B4:1.5 C5:.5 D5 E5 C5 A4 A4:2" },
-      { "t": "Quel est cet air ?", "o": ["La Cucaracha", "Korobeïniki, l’air de « Tetris »", "Alouette, gentille alouette", "Amazing Grace"], "b": 3, "d": 0, "m": "95 C4 F4:2 A4:.5 F4:.5 A4:2 G4 F4:2 D4 C4:2 C4 F4:2 A4:.5 F4:.5 A4:2 G4 C5:5" },
-      { "t": "Quel est cet air ?", "o": ["Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre", "Ah ! vous dirai-je, maman", "God Save the King"], "b": 0, "d": 0, "m": "150 C4:2 D4:.5 F4:.5 E4:.5 D4:.5 G4 G4 G4:.5 A4:.5 E4:.5 F4:.5 D4 D4 D4:.5 F4:.5 E4:.5 D4:.5 C4:.5 C5:.5 B4:.5 A4:.5 G4:.5 F4:.5 E4:.5 D4:.5" }
     ] },
     { "id": "t30", "nom": "Corps humain", "q": [
       { "t": "Combien de doigts a une main humaine ?", "o": ["4", "5", "6", "10"], "b": 1, "d": 0 },
@@ -19223,7 +19169,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     return BR;
   };
   let CLAP = null;
-  const FOND = { calme: { b: 100, v: 0.15, c: [[48, 60, 64, 67, 71], [45, 57, 60, 64, 67], [41, 57, 60, 65, 69], [43, 59, 62, 67, 69]] }, jeu: { b: 128, v: 0.17, c: [[45, 57, 60, 64, 69], [41, 57, 60, 65, 69], [38, 57, 62, 65, 69], [40, 56, 59, 64, 68]] } };
+  const FOND = { calme: ["fond-calme.mp3", 64 * 60 / 116, 0.24], jeu: ["fond-jeu.mp3", 64 * 60 / 124, 0.24], fanfare: ["fanfare.mp3", 0, 0.8] }, PISTES = {};
   let fd = null;
   let ambVu = "";
   const vise = (f, e, p) => {
