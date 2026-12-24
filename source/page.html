@@ -1482,9 +1482,9 @@ const BRUIT=/[♪♫#]|\[|\(|sous-?titr|traduction|adaptation|synchro|opensubtit
 const propre=t=>String(t).replace(/\{[^}]*\}|<[^>]*>/g,'').replace(/\\N|\s+/gi,' ').trim();
 const minSec=t=>`${Math.floor(t/3600000)} h ${String(Math.floor(t/60000)%60).padStart(2,'0')}`;
 async function filmsJf(){
-  const j=PCS().jf,r=await pcJson(jf('Items',{userId:j.uid,includeItemTypes:'Movie',recursive:'true',fields:'MediaStreams,MediaSources',limit:3000}),{},30000);
+  const j=PCS().jf,r=await pcJson(jf('Items',{userId:j.uid,includeItemTypes:'Movie,Episode',recursive:'true',fields:'MediaStreams,MediaSources',limit:6000}),{},30000);
   return r.Items.map(i=>{const s=(i.MediaSources||[])[0],F=(s&&s.MediaStreams)||i.MediaStreams||[],st=F.filter(x=>x.Type==='Subtitle'&&x.IsTextSubtitleStream&&/^(fre|fra|fr)$/i.test(x.Language||'')&&!x.IsForced),au=F.filter(x=>x.Type==='Audio'),fr=au.find(x=>/^(fre|fra|fr)$/i.test(x.Language||''));
-    return s&&st.length&&au.length&&{id:i.Id,ms:s.Id,n:net1(i.Name,80),du:(i.RunTimeTicks||0)/1e4,st:(st.find(x=>!x.IsHearingImpaired)||st[0]).Index,au:(fr||au.find(x=>x.IsDefault)||au[0]).Index,fr:!!fr}}).filter(Boolean);
+    return s&&st.length&&au.length&&(i.Type!=='Episode'||i.SeriesName)&&{id:i.Id,ms:s.Id,n:net1(i.Type==='Episode'?i.SeriesName:i.Name,80),se:i.Type==='Episode'?1:0,ep:i.Type==='Episode'?`saison ${i.ParentIndexNumber??'?'}, épisode ${i.IndexNumber??'?'}`:'',du:(i.RunTimeTicks||0)/1e4,st:(st.find(x=>!x.IsHearingImpaired)||st[0]).Index,au:(fr||au.find(x=>x.IsDefault)||au[0]).Index,fr:!!fr}}).filter(Boolean);
 }
 async function soustitres(f){
   const k='st-'+f.id+'-'+f.st,g=await sons(s=>s.get(k)).catch(()=>null);if(Array.isArray(g))return g;
@@ -1619,10 +1619,10 @@ function animateur(){
   }
   let FILMS=null;
   async function lireFilms(dit){
-    if(FILMS)return FILMS;const F=await filmsJf();if(!F.length)throw Error('vide');let k=0;
-    for(const f of F){dit(`Lecture des sous-titres : ${++k} sur ${F.length}…`);try{f.L=await soustitres(f)}catch{f.L=[]}}return FILMS=F.filter(f=>f.L.length>50);
+    if(FILMS)return FILMS;const N={},F=melange(await filmsJf()).filter(f=>!f.se||(N[f.n]=(N[f.n]||0)+1)<=25);if(!F.length)throw Error('vide');let k=0;
+    for(const f of F){dit(`Lecture des sous-titres : ${++k} sur ${F.length}…`);try{f.L=await soustitres(f)}catch{f.L=[]}}return FILMS=F.filter(f=>f.L.length>50).sort((a,b)=>a.se-b.se||a.n.localeCompare(b.n));
   }
-  function questionRep(f,F,a,b,t){const k=Math.floor(Math.random()*4),o=melange([...new Set(F.map(x=>x.n))].filter(n=>n!==f.n)).slice(0,3);o.splice(k,0,f.n);return{t:'De quel film vient cette réplique ?',o,b:k,a:idRep(f,a,b),dep:0,e:t.slice(0,180),fn:f.n}}
+  function questionRep(f,F,a,b,t){const k=Math.floor(Math.random()*4),o=(L=>[...L,...melange([...new Set(F.map(x=>x.n))]).filter(n=>n!==f.n&&!L.includes(n))].slice(0,3))(melange([...new Set(F.filter(x=>x.se===f.se).map(x=>x.n))].filter(n=>n!==f.n)));o.splice(k,0,f.n);return{t:f.se?'De quelle série vient cette réplique ?':'De quel film vient cette réplique ?',o,b:k,a:idRep(f,a,b),dep:0,e:t.slice(0,180),fn:f.n}}
   function vuePc(k){
     const P=PCS();if(!$('#nvc'))return;if(!k)$('#pch').value=P.hote||'';
     if(k==='jf');else if(!P.nav){$('#nvd').textContent='Pas encore connecté.';$('#nvc').innerHTML=formPc('nav','Navidrome')}
@@ -1634,16 +1634,32 @@ function animateur(){
     if(k==='nav')return;
     if(!P.jf){$('#jfd').textContent='Pas encore connecté.';$('#jfc').innerHTML=formPc('jf','Jellyfin')}
     else{
-      const t=quiz.themes.find(t=>t.id==='mesrepl'),c=quiz.themes.find(t=>t.id==='mescultes');$('#jfd').textContent=t?`Connecté. ${t.q.length} répliques prêtes${c?`, et ${c.q.length} choisies par vous`:''}.`:'Connecté.';
-      $('#jfc').innerHTML=`<label class="row chk"><input type="checkbox" id="jsage" ${P.gros?'':'checked'}> Éviter les gros mots</label><label class="row chk"><input type="checkbox" id="jvf" ${P.vf?'checked':''}> Seulement les films en version française</label><div class="row"><button class="cl" data-j="creer">${t?'Tirer d’autres répliques':'Créer la série de répliques'}</button><button class="cl" data-j="sortir">Déconnecter</button></div>
+      const t=quiz.themes.find(t=>t.id==='mesrepl'),t2=quiz.themes.find(t=>t.id==='mesrepser'),c=quiz.themes.find(t=>t.id==='mescultes');$('#jfd').textContent=t||t2?`Connecté. ${(t?t.q.length:0)+(t2?t2.q.length:0)} répliques prêtes${c?`, et ${c.q.length} choisies par vous`:''}.`:'Connecté.';
+      $('#jfc').innerHTML=`<label class="row chk"><input type="checkbox" id="jsage" ${P.gros?'':'checked'}> Éviter les gros mots</label><label class="row chk"><input type="checkbox" id="jvf" ${P.vf?'checked':''}> Seulement en version française</label><div class="row"><button class="cl" data-j="creer">${t||t2?'Tirer d’autres répliques':'Créer les séries de répliques'}</button><button class="cl" data-j="sortir">Déconnecter</button></div>
         <form id="jch" style="display:grid;gap:10px;margin-top:12px"><label>Chercher une réplique précise<input id="jq" autocomplete="off" placeholder="Quelques mots de la réplique"></label><button class="cl">Chercher</button></form><div id="jres"></div>`;
       $('#jsage').onchange=e=>mem.set(LS,'qz_pc',{...PCS(),gros:!e.target.checked});$('#jvf').onchange=e=>mem.set(LS,'qz_pc',{...PCS(),vf:e.target.checked});$('#jch').onsubmit=chercherRep;
     }
   }
   async function creerRep(dit){
-    const F=(await lireFilms(dit)).filter(f=>!PCS().vf||f.fr),sage=!PCS().gros;let R=[];const n=Math.max(1,Math.min(4,Math.ceil(60/F.length)));
-    for(const f of F){const C=melange(repliques(f.L,f,sage)).slice(0,n);for(const [a,b,t] of C)R.push(questionRep(f,F,a,b,t))}
-    if(new Set(F.map(f=>f.n)).size<4||R.length<NQ)throw Error('peu');R=melange(R).slice(0,120);themeAuto('mesrepl','Répliques de mes films',niveaux(R),{rep:1});return R.length;
+    const T=await lireFilms(dit),V=PCS().vf,sage=!PCS().gros,faits=[];
+    for(const [se,id,nom] of[[0,'mesrepl','Répliques de mes films'],[1,'mesrepser','Répliques de mes séries']]){
+      const F=T.filter(f=>f.se===se&&(!V||f.fr)),G=new Map();for(const f of F)(G.get(f.n)||G.set(f.n,[]).get(f.n)).push(f);
+      if(new Set(T.filter(f=>f.se===se).map(f=>f.n)).size<4)continue;
+      const n=Math.max(1,Math.min(se?10:4,Math.ceil(60/Math.max(1,G.size))));let R=[];
+      for(const L of G.values()){const C=melange(L.flatMap(f=>melange(repliques(f.L,f,sage)).slice(0,n).map(x=>[f,x]))).slice(0,n);for(const [f,[a,b,t]] of C)R.push(questionRep(f,T,a,b,t))}
+      if(R.length<NQ)continue;R=melange(R).slice(0,120);themeAuto(id,nom,niveaux(R),{rep:1});faits.push(`${R.length} ${se?'de séries':'de films'}`);
+    }
+    if(!faits.length)throw Error('peu');return faits.join(' et ');
+  }
+  // fichiers « Film - réplique.mp3 » : les mauvaises réponses viennent des autres fichiers, puis de titres connus
+  const CONNUS=['Star Wars','Titanic','Harry Potter','Le Roi lion','Retour vers le futur','Forrest Gump','Matrix','Jurassic Park','Terminator','Le Parrain','Shrek','Les Visiteurs','Le Dîner de cons','La Cité de la peur','Astérix et Obélix : mission Cléopâtre','Bienvenue chez les Ch’tis','OSS 117','Kaamelott','Le Père Noël est une ordure','Les Bronzés'];
+  async function importerRep(L){
+    const dit=t=>{const e=$('#rdit');if(e)e.textContent=t};if(!L.length)return;const A=quiz.themes.find(t=>t.id==='mesfrep'),R=(A?A.q:[]).map(q=>({a:q.a,n:q.fi,e:q.e||'',f:q.fn}));let n=0,mal=0,ko=0;
+    for(const f of L){const x=f.name.replace(/\.[a-z0-9]{2,4}$/i,'').replace(/_/g,' ').trim(),i=x.indexOf(' - ');if(i<1){mal++;continue}if(R.some(y=>y.f===f.name))continue;const id='R'+rnd(11);
+      try{await sons(s=>s.put(f,id));R.push({a:id,n:net1(x.slice(0,i),80),e:/^\d*$/.test(x.slice(i+3).trim())?'':net1(x.slice(i+3),180),f:f.name});n++}catch{ko++}}
+    if($('#rfic'))$('#rfic').value='';
+    if(R.length){const noms=[...new Set(R.map(x=>x.n))];themeAuto('mesfrep','Mes extraits de répliques',niveaux(R.map(x=>{const b=Math.floor(Math.random()*4),p=plat(x.n),o=[...melange(noms),...melange(CONNUS)].filter((y,k,T)=>plat(y)!==p&&T.findIndex(z=>plat(z)===plat(y))===k).slice(0,3);o.splice(b,0,x.n);return{t:'D’où vient cette réplique ?',o,b,a:x.a,dep:0,fn:x.f,fi:x.n,...(x.e?{e:x.e}:{})}})),{rep:1})}
+    dit(`${n?pl(n,'réplique')+(n>1?' ajoutées.':' ajoutée.'):'Rien de nouveau.'}${mal?` ${mal} sans « Film - » au début du nom.`:''}${ko?` ${ko} refusées, place insuffisante.`:''}${R.length&&R.length<NQ?` Encore ${NQ-R.length} pour faire une série.`:R.length?' La série est dans l’onglet Ma partie.':''}`);
   }
   let trouves=[];
   async function chercherRep(e){
@@ -1651,7 +1667,7 @@ function animateur(){
     try{const F=await lireFilms(dit);trouves=[];
       for(const f of F)for(let i=0;i<f.L.length;i++){const j=Math.min(f.L.length-1,i+1),proche=j>i&&f.L[j][0]-f.L[i][1]<1200,un=plat(f.L[i][2]),deux=proche?un+' '+plat(f.L[j][2]):un,mots=x=>{const w=x.split(' ');return m.every(y=>w.some(k=>k===y||y.length>4&&k.startsWith(y)))};
         if(mots(un))trouves.push([f,f.L[i][0],f.L[i][1],f.L[i][2]]);else if(proche&&mots(deux)&&!mots(plat(f.L[j][2]))){trouves.push([f,f.L[i][0],f.L[j][1],f.L[i][2]+' '+f.L[j][2]])}}
-      if(!$('#jres'))return;$('#jres').innerHTML=trouves.length?`<p>${pl(trouves.length,'résultat')}${trouves.length>25?', les 25 premiers':''}</p>`+trouves.slice(0,25).map((x,i)=>`<div class="res1"><b>${esc(x[0].n)}, ${minSec(x[1])}</b><span>« ${esc(x[3])} »</span><div class="row"><button class="cl" data-r="ec" data-i="${i}">Écouter</button><button class="cl" data-r="aj" data-i="${i}">Ajouter</button><span role="status"></span></div></div>`).join(''):'<p>Rien trouvé. Essayez un ou deux mots marquants : la version des sous-titres peut différer.</p>';
+      if(!$('#jres'))return;$('#jres').innerHTML=trouves.length?`<p>${pl(trouves.length,'résultat')}${trouves.length>25?', les 25 premiers':''}</p>`+trouves.slice(0,25).map((x,i)=>`<div class="res1"><b>${esc(x[0].n)}, ${x[0].ep?esc(x[0].ep)+', ':''}${minSec(x[1])}</b><span>« ${esc(x[3])} »</span><div class="row"><button class="cl" data-r="ec" data-i="${i}">Écouter</button><button class="cl" data-r="aj" data-i="${i}">Ajouter</button><span role="status"></span></div></div>`).join(''):'<p>Rien trouvé. Essayez un ou deux mots marquants : la version des sous-titres peut différer.</p>';
     }catch(x){dit(erreurPc(x))}
   }
   function brancherPc(){
@@ -1673,9 +1689,9 @@ function animateur(){
         if(n=='maj'){await chargerNav(dit);vuFic=new Map();choix();musiques();vuePc('nav')}
         if(n=='creer'){const p=$('#nvq'),L=lots();let t;if(p&&p.value){const r=await navJson('getPlaylist',{id:p.value}),I=((r.playlist&&r.playlist.entry)||[]).map(s=>[s.id,net1(s.title,70),net1(s.artist,50),s.duration||0,s.year||0,'']).filter(x=>x[1]&&x[2]);t=serieNav('p'+hache(p.value),r.playlist.name,I)}else{const x=L[+$('#nvl').value];t=serieNav(x[0],x[1],x[2])}dit(t?`« ${t.nom} » est prête : ${t.q.length} titres. Elle est dans l’onglet Ma partie.`:`Il faut au moins ${NQ} titres différents.`)}
         if(n=='sortir'){const P=PCS();delete P.nav;mem.set(LS,'qz_pc',P);indexer([]);sons(s=>s.delete('nav-index')).catch(()=>{});vuFic=new Map();choix();musiques();vuePc('nav')}
-        if(j=='creer'){const k=await creerRep(dit);vuePc('jf');$('#jfd').textContent=`${k} répliques prêtes. La série « Répliques de mes films » est dans l’onglet Ma partie.`}
+        if(j=='creer'){const k=await creerRep(dit);vuePc('jf');$('#jfd').textContent=`Répliques prêtes : ${k}. Elles sont dans l’onglet Ma partie.`}
         if(j=='sortir'){const P=PCS();delete P.jf;mem.set(LS,'qz_pc',P);FILMS=null;vuePc('jf')}
-      }catch(x){dit(x?.message==='peu'||x?.message==='vide'?'Pas assez de films avec des sous-titres français'+(PCS().vf?' et une version française.':'.'):erreurPc(x))}
+      }catch(x){dit(x?.message==='peu'||x?.message==='vide'?'Pas assez de films ou de séries avec des sous-titres français'+(PCS().vf?' et une version française.':'.'):erreurPc(x))}
       if(b.isConnected)b.disabled=false;
     };
   }
@@ -1763,7 +1779,9 @@ function animateur(){
       <section class="ed mus" data-pan="m"><h2>Mes musiques</h2><p>Ajoutez vos propres fichiers audio : achetés, copiés de vos CD ou libres de droits. Le quiz reconnaît les titres et les lance tout seul, sans Spotify. Ils restent sur cet appareil.</p>
       <div class="row"><label class="fic"><b>Ajouter des musiques</b><input type="file" id="mfic" accept="audio/*" multiple></label><button class="cl" id="mvide">Tout retirer</button></div>
       <p id="mdit" role="status"></p><label>Les morceaux démarrent<select id="mdep"><option value="0">au début</option><option value="30">à 30 secondes</option><option value="60">à 1 minute</option><option value="h">à un endroit au hasard</option></select></label><div id="mliste"></div></section>
-      <section class="ed pcs" data-pan="m"><h2>Mon PC</h2><p>Le quiz peut lire la musique de Navidrome et les répliques des films de Jellyfin. Il lit seulement : il ne télécharge et ne modifie rien. Le PC doit être allumé et sur le même Wi-Fi.</p>
+      <section class="ed" data-pan="m"><h2>Mes extraits de répliques</h2><p>Vous avez des répliques en fichiers audio, ou vous voulez les jouer vous-mêmes au micro du téléphone ? Nommez chaque fichier <b>Film - réplique.mp3</b> et ajoutez-les ici. Le quiz demande de quel film ou de quelle série vient chacune.</p>
+      <div class="row"><label class="fic"><b>Ajouter des répliques</b><input type="file" id="rfic" accept="audio/*" multiple></label></div><p id="rdit" role="status"></p></section>
+      <section class="ed pcs" data-pan="m"><h2>Mon PC</h2><p>Le quiz peut lire la musique de Navidrome et les répliques des films et séries de Jellyfin. Il lit seulement : il ne télécharge et ne modifie rien. Le PC doit être allumé et sur le même Wi-Fi.</p>
       ${relais()?'':/Android|iPhone|iPad/.test(navigator.userAgent)?'<p class="note">Depuis un téléphone, utilisez l’appli Android (1.6 ou plus) : le navigateur bloque souvent l’accès au PC.</p>':''}
       <label>Adresse du PC<input id="pch" autocapitalize="none" autocomplete="off" placeholder="192.168.1.20, ou localhost sur le PC"></label>
       <div class="carte"><h2>Musique : Navidrome</h2><p id="nvd" role="status"></p><div id="nvc"></div></div>
@@ -1781,7 +1799,7 @@ function animateur(){
     $('#rapide').onclick=()=>{quiz.choix=tirer(Array(NS).fill(quiz.niv),quiz.choix.map(c=>c.t));sauver();choix();ouvrir()};
     $('#titre').value=quiz.titre;$('#duree').value=quiz.duree;
     $('#mdep').value=quiz.mdep===undefined?'30':quiz.mdep;$('#mdep').onchange=e=>{quiz.mdep=e.target.value;sauver()};
-    $('#mfic').onchange=e=>importer([...e.target.files]);brancherPc();
+    $('#mfic').onchange=e=>importer([...e.target.files]);brancherPc();$('#rfic').onchange=e=>importerRep([...e.target.files]);
     $('#titre').oninput=e=>{quiz.titre=e.target.value;sauver()};
     $('#duree').onchange=e=>{quiz.duree=+e.target.value;sauver()};
     const sur=(b,txt,f)=>{let ok=0;const t0=b.textContent;b.onclick=()=>{if(ok)return f();ok=1;b.textContent=txt;setTimeout(()=>{ok=0;b.textContent=t0},4000)}};
@@ -1825,7 +1843,7 @@ function animateur(){
     document.querySelectorAll('#ns button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===NS));
     document.querySelectorAll('#niv button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===un));
     $('#exn').textContent={F:'10 questions faciles par série.',M:'5 questions faciles, puis 5 difficiles.',D:'10 questions difficiles par série.','':'Les niveaux varient selon les séries.'}[un];
-    const tuile=t=>{const p=C.findIndex(c=>c.t===t.id),ok=pret(t,p>=0?C[p].n:quiz.niv);return`<button data-i="${esc(t.id)}" aria-pressed="${p>=0}" class="${p>=0?'c'+p%4:''}"><b>${p>=0?p+1:'+'}</b><span>${esc(t.nom||'Sans titre')}${ok?'':'<small>Pas assez de questions à ce niveau</small>'}${bt(t)?`<small>${genre(t)}</small>`:''}</span></button>`},bt=t=>blind(t)||t.buz||t.q.some(q=>q.a||q.m||q.w),genre=t=>t.rep?'On entend la réplique, tirée de vos films':t.buz?'Au buzzer avec votre playlist':auto(t)?'La musique part toute seule':(n=>n?n===t.q.length?'Vos musiques, lancées toutes seules':`${pl(n,'morceau').replace('morceaus','morceaux')} sur ${t.q.length} en automatique`:'Vrais titres, avec Spotify')(t.q.filter(q=>q.a||morceau(q)).length);
+    const tuile=t=>{const p=C.findIndex(c=>c.t===t.id),ok=pret(t,p>=0?C[p].n:quiz.niv);return`<button data-i="${esc(t.id)}" aria-pressed="${p>=0}" class="${p>=0?'c'+p%4:''}"><b>${p>=0?p+1:'+'}</b><span>${esc(t.nom||'Sans titre')}${ok?'':'<small>Pas assez de questions à ce niveau</small>'}${bt(t)?`<small>${genre(t)}</small>`:''}</span></button>`},bt=t=>blind(t)||t.buz||t.q.some(q=>q.a||q.m||q.w),genre=t=>t.rep?'On entend la réplique':t.buz?'Au buzzer avec votre playlist':auto(t)?'La musique part toute seule':(n=>n?n===t.q.length?'Vos musiques, lancées toutes seules':`${pl(n,'morceau').replace('morceaus','morceaux')} sur ${t.q.length} en automatique`:'Vrais titres, avec Spotify')(t.q.filter(q=>q.a||morceau(q)).length);
     $('#ths').innerHTML='<b class="gr">Quiz</b>'+quiz.themes.filter(t=>!bt(t)&&!/^web-/.test(t.id)).map(tuile).join('')+(nWeb()?'<b class="gr">Banque en ligne</b>'+quiz.themes.filter(t=>/^web-/.test(t.id)).map(tuile).join(''):'')+'<b class="gr">Blind test</b>'+quiz.themes.filter(bt).map(tuile).join('');
     $('#ser').innerHTML=C.map((c,i)=>`<li><b>${i+1}</b><span>${esc(theme(c.t).nom||'Sans titre')}</span>${theme(c.t).buz?'Au buzzer':`<select id="n${i}" data-i="${i}" aria-label="Niveau de la série ${i+1}">${Object.entries(NIV).map(([k,v])=>`<option value="${k}" ${k===c.n?'selected':''}>${v}</option>`).join('')}</select>`}<button class="cl" data-a="up" data-i="${i}" ${i?'':'disabled'}>Monter</button><button class="cl" data-a="del" data-i="${i}">Retirer</button></li>`).join('');
     $('#bpar').hidden=!quiz.parties.length;
