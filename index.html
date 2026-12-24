@@ -897,6 +897,99 @@ div.lan:not(.row) {
   transform: translateY(10px);
   box-shadow: 0 4px 0 var(--ink);
 }
+.rank em {
+  font-style: normal;
+  font-size: .8em;
+  font-weight: 800;
+  white-space: nowrap;
+  border-radius: 8px;
+  padding: .1em .45em;
+  color: #fff;
+}
+.rank .up,
+h2 .up {
+  background: var(--c2);
+}
+.rank .dn,
+h2 .dn {
+  background: var(--c0);
+}
+h2 em {
+  font:
+    800 16px Rubik,
+    system-ui,
+    sans-serif;
+  color: #fff;
+  border-radius: 8px;
+  padding: 4px 8px;
+  vertical-align: middle;
+}
+.rank small {
+  margin-left: auto;
+  font-size: .85em;
+  white-space: nowrap;
+}
+.rank small + span:last-child {
+  margin-left: 0;
+  min-width: 6.2em;
+  text-align: right;
+}
+.rank li > span:last-child {
+  white-space: nowrap;
+}
+.rank .moi {
+  outline: 4px solid var(--c1);
+  outline-offset: -4px;
+}
+.ph .rank {
+  text-align: left;
+}
+#stop {
+  display: block;
+  margin-top: 12px;
+}
+.tele .reste li:first-child {
+  background: var(--paper);
+  color: var(--ink);
+}
+.tele .bilan {
+  flex: 1;
+  display: grid;
+  align-content: center;
+}
+.tele .bilan .rank {
+  gap: 1.4vh;
+}
+.tele .bilan li {
+  font-size: 3.9vh;
+  font-size: max(18px, 3.9vh);
+  padding: 1.1vh 2vw;
+}
+.reste .rank {
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 600px) {
+  .rank li {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 10px 14px;
+  }
+  .rank small {
+    order: 3;
+    flex-basis: 100%;
+    margin: 0 0 0 28px;
+  }
+  .rank small + span:last-child {
+    margin-left: auto;
+  }
+  .host .ans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .a {
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+}
 .ph {
   max-width: 520px;
   width: 100%;
@@ -13252,6 +13345,34 @@ var mqtt = (() => {
       arret = () => {
       };
     };
+  }, bruit2 = function(n) {
+    try {
+      const a = audio();
+      if (a.state !== "running" && n !== "touche" && n !== "buzz") return;
+      let t = a.currentTime + 0.01;
+      for (const [f, d, v, type, f2] of BRUITS[n]) {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f, t);
+        if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+        g.gain.setValueAtTime(v, t);
+        g.gain.exponentialRampToValueAtTime(1e-3, t + d);
+        o.connect(g).connect(a.destination);
+        o.start(t);
+        o.stop(t + d);
+        t += d;
+      }
+    } catch (e) {
+    }
+  }, ticTac2 = function(cle, s, musique) {
+    const k = cle + "/" + s;
+    if (k === ticVu) return;
+    const suite = ticVu.startsWith(cle + "/");
+    ticVu = k;
+    if (s <= 0) {
+      if (suite) bruit2("fin");
+    } else if (s <= (musique ? 3 : 5)) bruit2("presse");
+    else if (!musique) bruit2(s % 2 ? "tic" : "taf");
   }, animateur2 = function() {
     var _a, _b;
     let quiz = mem.get(LS, "qz_biblio"), cur = 0;
@@ -13718,7 +13839,7 @@ var mqtt = (() => {
       e.code = S.code;
       e.series = S.series.map((n, i) => [n, S.niv[i]]);
       if (S.ph == "salon") e.noms = J().slice(-60).map((j) => j.p);
-      else e.top = classement().slice(0, 10).map((j) => [j.p, j.s, rang(j.s)]);
+      else e.top = tableau(10);
       if (S.ph == "question") {
         e.rep = nb(S.i);
         if (q.m && !q.a) {
@@ -13815,6 +13936,22 @@ var mqtt = (() => {
       boutonsTele();
       if (teleOk) dit("");
       p.append(`Salle ${S.code}. ${teleOk ? teleSon ? "Écran télé connecté, son activé." : "Écran télé connecté, son coupé." : "Aucun écran télé connecté."}`);
+      if (S.ph != "salon" && S.ph != "fin") {
+        const b = document.createElement("button");
+        b.id = "stop";
+        b.textContent = "Arrêter la partie";
+        let sur = 0;
+        b.onclick = () => {
+          if (sur) return annuler();
+          sur = 1;
+          b.textContent = "Confirmer : retour à la salle";
+          setTimeout(() => {
+            sur = 0;
+            b.textContent = "Arrêter la partie";
+          }, 4e3);
+        };
+        p.append(b);
+      }
     }
     const J = () => Object.values(S.J);
     const CHEF = "CHEFCHEFCHEF", ouvert = (q) => !!q && !q.z && !manuel(q);
@@ -13836,7 +13973,7 @@ var mqtt = (() => {
     const envoyer = (id, m) => id === CHEF || net.publish(base(S.code) + "/u/" + id, JSON.stringify(m), { qos: 1 });
     function etat() {
       var _a2;
-      const e = { ph: S.ph, titre: S.titre, i: S.i, k: S.k, ns: NS, nq: NQ, nom: S.series[S.k], niv: S.niv[S.k], nb: S.ph == "question" ? actifs().length : J().length };
+      const e = { br: S.br !== false, ph: S.ph, titre: S.titre, i: S.i, k: S.k, ns: NS, nq: NQ, nom: S.series[S.k], niv: S.niv[S.k], nb: S.ph == "question" ? actifs().length : J().length };
       if (S.ph == "question") {
         const q = S.qs[S.i];
         e.t = q.t;
@@ -13857,10 +13994,23 @@ var mqtt = (() => {
       diffTele();
     }
     const classement = () => Object.entries(S.J).map(([id, j]) => ({ id, ...j })).sort((a, b) => b.s - a.s);
+    const gain = (j) => {
+      var _a2;
+      let g = 0;
+      for (let i = S.k * NQ; i <= S.i && i < (S.k + 1) * NQ; i++) g += ((_a2 = j.r[i]) == null ? void 0 : _a2[1]) || 0;
+      return g;
+    };
+    const bons = (j) => {
+      let n = 0;
+      for (let i = S.k * NQ; i <= S.i && i < (S.k + 1) * NQ; i++) if (j.r[i] && j.r[i][1] > 0) n++;
+      return n;
+    };
+    const mouv = (j) => S.k ? 1 + J().filter((x) => x.s - gain(x) > j.s - gain(j)).length - rang(j.s) : 0;
+    const tableau = (n) => classement().slice(0, n).map((j) => [j.p, j.s, rang(j.s), gain(j), mouv(j)]);
     const rang = (s) => 1 + J().filter((j) => j.s > s).length;
     function bilan(id) {
       const j = S.J[id], r = j.r[S.i];
-      envoyer(id, { k: "bilan", i: S.i, ph: S.ph, ok: !!r && r[0] === S.qs[S.i].b, rep: !!r, g: r ? r[1] : 0, s: j.s, rg: rang(j.s), nb: J().length, b: S.qs[S.i].o[S.qs[S.i].b], z: S.qs[S.i].z, gain: S.gain });
+      envoyer(id, { k: "bilan", i: S.i, ph: S.ph, ok: !!r && r[0] === S.qs[S.i].b, rep: !!r, g: r ? r[1] : 0, s: j.s, rg: rang(j.s), nb: J().length, b: S.qs[S.i].o[S.qs[S.i].b], z: S.qs[S.i].z, gain: S.gain, ...S.ph == "theme" || S.ph == "fin" ? { top: tableau(S.ph == "fin" ? 20 : 5), gs: gain(j), bs: bons(j), mv: mouv(j) } : {} });
     }
     function recu(id, m) {
       var _a2, _b2;
@@ -13890,7 +14040,7 @@ var mqtt = (() => {
         }
         envoyer(id, { k: "ok", p: j.p, r: (_b2 = (_a2 = j.r[S.i]) == null ? void 0 : _a2[0]) != null ? _b2 : null, i: S.i });
         net.publish(base(S.code) + "/u/" + id, JSON.stringify({ k: "etat", e: etat() }), { qos: 1 });
-        if (["serie", "reponse", "fin"].includes(S.ph) && S.i >= 0) bilan(id);
+        if (["serie", "reponse", "theme", "fin"].includes(S.ph) && S.i >= 0) bilan(id);
       }
       if (m.k == "buz" && j && m.i === S.i && S.ph == "question" && S.qs[S.i].z && !S.bz && !S.out.includes(j.p) && reste() > 0) {
         S.bz = { reste: reste(), id, nom: j.p };
@@ -13902,7 +14052,7 @@ var mqtt = (() => {
       if (m.k == "rep" && j && m.i === S.i) {
         if (S.ph == "question" && !j.r[S.i] && Number.isInteger(m.r) && m.r >= 0 && m.r < S.qs[S.i].o.length) {
           const reste2 = Math.max(0, S.fin - Date.now()) / (S.duree * 1e3);
-          j.r[S.i] = [m.r, m.r === S.qs[S.i].b ? Math.round(500 + 500 * reste2) : 0];
+          j.r[S.i] = [m.r, m.r === S.qs[S.i].b ? Math.max(10, Math.round(1e3 * reste2)) : 0];
           garder();
           compte();
         }
@@ -13911,9 +14061,11 @@ var mqtt = (() => {
       }
     }
     const reste = () => S.bz ? S.bz.reste : Math.max(0, S.fin - Date.now());
+    const valeur = (p) => p ? Math.max(10, Math.round(p * S.bz.reste / S.dq)) : 0;
     function juger(p) {
       const b = S.bz;
       if (!b || S.ph != "question") return;
+      p = valeur(p);
       if (p) {
         if (S.J[b.id]) S.J[b.id].r[S.i] = [1, p];
         S.gain = [b.nom, p];
@@ -13973,6 +14125,30 @@ var mqtt = (() => {
       if (S.i >= 0) Object.keys(S.J).forEach(bilan);
       dessiner();
     }
+    function etape(ph) {
+      S.ph = ph;
+      garder();
+      diffuser();
+      Object.keys(S.J).forEach(bilan);
+      dessiner();
+    }
+    function annuler() {
+      arret();
+      S.ph = "salon";
+      S.i = -1;
+      S.k = 0;
+      S.bz = null;
+      S.out = [];
+      S.gain = null;
+      J().forEach((j) => {
+        j.s = 0;
+        j.r = {};
+      });
+      composer(S.ch.every((c) => pret(theme(c.t), c.n)) ? S.ch : tirer(S.ch.map((c) => c.n)));
+      garder();
+      diffuser();
+      dessiner();
+    }
     function suite() {
       if (S.ph == "salon") {
         if (J().length) serie(0);
@@ -13981,14 +14157,10 @@ var mqtt = (() => {
       else if (S.ph == "question") reveler();
       else if (S.ph == "reponse") {
         if ((S.i + 1) % NQ) lancer();
-        else if (S.i + 1 < S.qs.length) serie(S.k + 1);
-        else {
-          S.ph = "fin";
-          garder();
-          diffuser();
-          Object.keys(S.J).forEach(bilan);
-          dessiner();
-        }
+        else etape("theme");
+      } else if (S.ph == "theme") {
+        if (S.i + 1 < S.qs.length) serie(S.k + 1);
+        else etape("fin");
       }
     }
     function fermer() {
@@ -14032,6 +14204,15 @@ var mqtt = (() => {
         if (cj.checked) nom.focus();
       };
       nom.onchange = () => chefJoue(true, nom.value);
+      if (S.br === void 0) S.br = mem.get(LS, "qz_bruit") !== false;
+      $("#obr").checked = S.br;
+      $("#obr").onchange = (e) => {
+        S.br = e.target.checked;
+        mem.set(LS, "qz_bruit", S.br);
+        garder();
+        diffuser();
+        if (S.br) bruit2("touche");
+      };
       $("#odu").onchange = (e) => {
         S.duree = +e.target.value;
         garder();
@@ -14079,7 +14260,7 @@ var mqtt = (() => {
       };
     }
     function dessiner() {
-      var _a2, _b2, _c, _d;
+      var _a2, _b2, _c, _d, _e;
       app.className = "host";
       const q = S.qs[S.i], chef = S.J[CHEF] && ouvert(q), mien = chef ? (_a2 = S.J[CHEF].r[S.i]) == null ? void 0 : _a2[0] : null, ou = `Série ${S.k + 1}, ${esc(S.series[S.k])} : question ${S.i % NQ + 1} sur ${NQ}`;
       const adresse = adr() + "#" + S.code;
@@ -14093,6 +14274,7 @@ var mqtt = (() => {
           <label class="row chk"><input type="checkbox" id="cj1"> Je joue aussi</label>
           <label id="lcj">Mon pseudo<input id="cjn" maxlength="16" autocomplete="off"></label>
           <label>Temps par question<select id="odu">${[10, 15, 20, 30, 45, 60].map((d) => `<option value="${d}" ${d === S.duree ? "selected" : ""}>${d} secondes</option>`).join("")}</select></label>
+          <label class="row chk"><input type="checkbox" id="obr"> Bruitages (chrono et boutons)</label>
           <b>5 séries de 10 questions</b><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></div>
         <div><h2 id="nbj" aria-live="polite"></h2><div class="ppl" id="ppl"></div></div></div></section>`;
         joueurs();
@@ -14116,7 +14298,7 @@ var mqtt = (() => {
       }
       if (S.ph == "serie") {
         app.innerHTML = `<div class="row"><b>Série ${S.k + 1} sur ${NS}</b><button class="go sp" id="go">Commencer la série</button></div>
-        <div class="intro c${S.k % 4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.J[CHEF] && !ouvert(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Vous ne jouez pas cette série : vous verriez les réponses.</p>' : ""}${S.qs[S.k * NQ].z || manuel(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>' + (S.qs[S.k * NQ].z || ((_b2 = S.pl) == null ? void 0 : _b2[S.k]) ? '<p style="margin-top:16px"><a class="spo" href="' + esc(((_c = S.pl) == null ? void 0 : _c[S.k]) || "https://open.spotify.com/") + '" target="_blank" rel="noopener">' + (((_d = S.pl) == null ? void 0 : _d[S.k]) ? "Ouvrir la playlist" : "Ouvrir Spotify") + "</a></p>" : "") : ""}</div>${S.k ? `<h2>Classement après ${pl(S.k, "série")}</h2>${podium(5)}` : ""}`;
+        <div class="intro c${S.k % 4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.J[CHEF] && !ouvert(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Vous ne jouez pas cette série : vous verriez les réponses.</p>' : ""}${S.qs[S.k * NQ].z || manuel(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>' + (S.qs[S.k * NQ].z || ((_b2 = S.pl) == null ? void 0 : _b2[S.k]) ? '<p style="margin-top:16px"><a class="spo" href="' + esc(((_c = S.pl) == null ? void 0 : _c[S.k]) || "https://open.spotify.com/") + '" target="_blank" rel="noopener">' + (((_d = S.pl) == null ? void 0 : _d[S.k]) ? "Ouvrir la playlist" : "Ouvrir Spotify") + "</a></p>" : "") : ""}</div>`;
       }
       if (S.ph == "attente") {
         const t = aLancer(q);
@@ -14129,7 +14311,7 @@ var mqtt = (() => {
       }
       if (S.ph == "question") {
         app.innerHTML = `<div class="row"><b>${ou}</b><b id="cpt" class="sp"></b></div><div class="bar"><i id="tps"></i></div>
-        <h1 class="ask">${q.z ? S.bz ? esc(S.bz.nom) + " a buzzé" : "Lancez un titre, puis attendez le buzzer" : esc(q.t)}</h1>${q.z && S.bz ? '<p>Mettez la musique en pause et écoutez la réponse.</p><div class="jug"><button data-p="1000" class="c2">Titre et artiste<br>1 000 points</button><button data-p="500" class="c1">Un seul des deux<br>500 points</button><button data-p="0" class="c0">Faux<br>Les autres continuent</button></div>' : ""}<div class="ans">${q.o.map((o, k) => chef ? `<button class="a c${k} ${mien == null ? "" : mien === k ? "ok" : "no"}" data-k="${k}" ${mien == null ? "" : "disabled"}>${FORMES[k]}<span>${esc(o)}</span></button>` : `<div class="a c${k}">${FORMES[k]}<span>${esc(o)}</span></div>`).join("")}</div>${chef ? `<p id="moi" role="status">${mien == null ? "Touchez votre réponse." : "Votre réponse est enregistrée."}</p>` : ""}
+        <h1 class="ask">${q.z ? S.bz ? esc(S.bz.nom) + " a buzzé" : "Lancez un titre, puis attendez le buzzer" : esc(q.t)}</h1>${q.z && S.bz ? '<p>Mettez la musique en pause et écoutez la réponse.</p><div class="jug"><button data-p="1000" class="c2">Titre et artiste<br>' + pts(valeur(1e3)) + '</button><button data-p="500" class="c1">Un seul des deux<br>' + pts(valeur(500)) + '</button><button data-p="0" class="c0">Faux<br>Les autres continuent</button></div>' : ""}<div class="ans">${q.o.map((o, k) => chef ? `<button class="a c${k} ${mien == null ? "" : mien === k ? "ok" : "no"}" data-k="${k}" ${mien == null ? "" : "disabled"}>${FORMES[k]}<span>${esc(o)}</span></button>` : `<div class="a c${k}">${FORMES[k]}<span>${esc(o)}</span></div>`).join("")}</div>${chef ? `<p id="moi" role="status">${mien == null ? "Touchez votre réponse." : "Votre réponse est enregistrée."}</p>` : ""}
         <div class="row"><b class="big" id="sec" style="font-size:32px"></b>${q.a || q.m ? '<button id="rj">Réécouter</button><span id="mson" role="status"></span>' : ""}<button class="sp" id="go">${q.z ? "Personne ne trouve" : "Voir la réponse"}</button></div>`;
         if ($("#rj")) $("#rj").onclick = () => {
           $("#mson").textContent = "";
@@ -14145,6 +14327,7 @@ var mqtt = (() => {
         if (chef) $(".ans").onclick = (e) => {
           const b = e.target.closest("button");
           if (!b || S.J[CHEF].r[S.i] || S.ph != "question") return;
+          if (S.br !== false) bruit2("touche");
           recu(CHEF, { k: "rep", i: S.i, r: +b.dataset.k });
           if (!S.J[CHEF].r[S.i]) return;
           document.querySelectorAll(".ans button").forEach((x) => {
@@ -14162,6 +14345,7 @@ var mqtt = (() => {
           if (!$("#tps")) return clearInterval(t);
           $("#tps").style.transform = `scaleX(${r / S.dq})`;
           $("#sec").textContent = Math.ceil(r / 1e3) + " s";
+          if (S.br !== false && !document.hidden && !(teleSon && Date.now() - tele < 15e3)) ticTac2("h" + S.i, Math.ceil(r / 1e3), !!(q.a || q.m || q.z || q.w));
           if (!r) {
             clearInterval(t);
             reveler();
@@ -14173,13 +14357,18 @@ var mqtt = (() => {
           var _a3;
           return ((_a3 = j.r[S.i]) == null ? void 0 : _a3[0]) === k;
         }).length);
-        app.innerHTML = `<div class="row"><b>${ou}</b><button class="go sp" id="go">${S.i + 1 < S.qs.length ? (S.i + 1) % NQ ? "Question suivante" : "Série suivante" : "Voir le podium"}</button></div><h1>${q.z ? gagne(S.gain) : esc(q.t)}</h1>
+        app.innerHTML = `<div class="row"><b>${ou}</b><button class="go sp" id="go">${(S.i + 1) % NQ ? "Question suivante" : "Résumé de la série"}</button></div><h1>${q.z ? gagne(S.gain) : esc(q.t)}</h1>
         <div class="ans">${q.o.map((o, k) => `<div class="a c${k} ${k === q.b ? "ok" : "no"}">${FORMES[k]}<span>${esc(o)}</span><b>${v[k]}</b></div>`).join("")}</div>
         ${chef ? `<p><b>${mien == null ? "Vous n’avez pas répondu." : mien === q.b ? "Bonne réponse, + " + pts(S.J[CHEF].r[S.i][1]) : "Raté pour vous."}</b></p>` : ""}<h2>Classement</h2>${podium(5)}`;
       }
+      if (S.ph == "theme") {
+        const m = S.J[CHEF];
+        app.innerHTML = `<div class="row"><b>Fin de la série ${S.k + 1} sur ${NS}</b><button class="go sp" id="go">${S.i + 1 < S.qs.length ? "Série suivante" : "Voir le podium"}</button></div>
+        <h1>${esc(S.series[S.k])}</h1>${m && ouvert(q) ? `<p><b>${pl(bons(m), "bonne")} ${bons(m) > 1 ? "réponses" : "réponse"} sur ${NQ} pour vous, + ${pts(gain(m))}</b></p>` : ""}<h2>Classement</h2>${lignesRang(tableau(300), true, m == null ? void 0 : m.p)}`;
+      }
       if (S.ph == "fin") {
         const p = classement().filter((j) => rang(j.s) == 1).map((j) => j.p);
-        app.innerHTML = `<h1>${p.length > 1 ? "Égalité : " : "Victoire de "}${esc(p.join(", "))}</h1>${podium(10)}
+        app.innerHTML = `<h1>${p.length > 1 ? "Égalité : " : "Victoire de "}${esc(p.join(", "))}</h1><h2>Classement final</h2>${lignesRang(tableau(300), false, (_e = S.J[CHEF]) == null ? void 0 : _e.p)}
         <div class="row"><button class="go" id="re">Rejouer avec d’autres thèmes</button><button id="fin">Fermer la salle</button></div>`;
         $("#fin").onclick = fermer;
         $("#re").onclick = () => {
@@ -14279,7 +14468,7 @@ var mqtt = (() => {
         if (fini) return;
         if (!dans) pub({ k: "salut", p: M.p });
         else if (choix !== null && !confirme && (E == null ? void 0 : E.ph) == "question") pub({ k: "rep", i: E.i, r: choix });
-        else if ((["reponse", "fin"].includes(E == null ? void 0 : E.ph) || (E == null ? void 0 : E.ph) == "serie" && E.i >= 0) && (!B || B.i !== E.i || B.ph !== E.ph)) pub({ k: "salut", p: M.p });
+        else if ((["reponse", "theme", "fin"].includes(E == null ? void 0 : E.ph) || (E == null ? void 0 : E.ph) == "serie" && E.i >= 0) && (!B || B.i !== E.i || B.ph !== E.ph)) pub({ k: "salut", p: M.p });
         off(dans && (!net.connected || Date.now() - vu > 2e4) ? "Connexion interrompue, nouvelle tentative…" : "");
       }, 2500);
       auRetour(net, () => {
@@ -14355,6 +14544,7 @@ var mqtt = (() => {
         carte(`<div class="row"><b>Série ${+E.k + 1}, titre ${+E.i % +E.nq + 1} sur ${+E.nq}</b><b class="sp" id="sec"></b></div><div class="bar"><i id="tps"></i></div>${moi ? '<div class="res c2"><span class="big">À vous !</span><b>Donnez le titre et l’artiste à voix haute.</b></div>' : E.bz ? `<div class="res c1"><span class="big">${esc(E.bz)} a buzzé</span><b>On écoute sa réponse.</b></div>` : ex ? '<div class="res c0"><span class="big">Raté</span><b>Vous pourrez buzzer au prochain titre.</b></div>' : '<button id="bz">Buzzer</button><p>Le premier qui buzze répond à voix haute.</p>'}`);
         if ($("#bz")) $("#bz").onclick = () => {
           var _a2;
+          if (E.br !== false) bruit2("buzz");
           pub({ k: "buz", i: E.i });
           (_a2 = navigator.vibrate) == null ? void 0 : _a2.call(navigator, 60);
         };
@@ -14369,6 +14559,7 @@ var mqtt = (() => {
           const b = x.target.closest(".a");
           if (!b || choix !== null) return;
           choix = +b.dataset.k;
+          if (E.br !== false) bruit2("touche");
           pub({ k: "rep", i: E.i, r: choix });
           (_a2 = navigator.vibrate) == null ? void 0 : _a2.call(navigator, 30);
           peindre();
@@ -14377,7 +14568,9 @@ var mqtt = (() => {
       }
       if (!B || B.i !== E.i) return carte("<h1>Résultats…</h1>");
       const place = `${+B.rg}${B.rg == 1 ? "er" : "e"} sur ${+B.nb}`;
-      if (E.ph == "fin") return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>`);
+      if ((E.ph == "theme" || E.ph == "fin") && B.ph !== E.ph) return carte("<h1>Résultats…</h1>");
+      if (E.ph == "theme") return carte(`<div class="res c${+E.k % 4}"><b>Fin de la série ${+E.k + 1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><b>${+B.bs} sur ${+E.nq}, + ${pts(+B.gs)}</b></div><h2>${place} ${fleche(+B.mv)}</h2>${lignesRang(B.top, true, M.nom)}`);
+      if (E.ph == "fin") return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p><h2>Classement final</h2>${lignesRang(B.top, false, M.nom)}`);
       if (B.z) return carte(`<div class="res" style="background:var(${B.ok ? "--c2" : "--ink"})"><span class="big">${B.ok ? "Bien joué" : gagne(B.gain)}</span>${B.ok ? `<b>+ ${pts(+B.g)}</b>` : ""}</div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
       carte(`<div class="res" style="background:var(${B.ok ? "--c2" : B.rep ? "--c0" : "--ink"})"><span class="big">${B.ok ? "Bonne réponse" : B.rep ? "Raté" : "Temps écoulé"}</span><b>${B.ok ? "+ " + pts(+B.g) : "La réponse était : " + esc(B.b)}</b></div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
     }
@@ -14439,6 +14632,7 @@ var mqtt = (() => {
       $("#chn").textContent = s;
       $("#chc").style.strokeDashoffset = 100 - 100 * Math.min(1, r / E.duree);
       c.classList.toggle("vite", s <= 5);
+      if (sonOk && E.br !== false) ticTac2("t" + E.i, s, !!E.snd);
     }, 100);
     const L = (x) => Array.isArray(x) ? x : [];
     const top = (n) => `<ol class="rank">${L(E.top).slice(0, n).map((j) => `<li><span>${+j[2]}</span><span class="n">${esc(j[0])}</span><span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
@@ -14502,7 +14696,7 @@ var mqtt = (() => {
           });
         };
       } else if (E.ph == "serie") {
-        app.innerHTML = `<section class="ts c${+E.k % 4}"><b>Série ${+E.k + 1} sur ${+E.ns}</b><h1>${esc(E.nom)}</h1><b>${esc(nivTxt(E.niv))}</b></section>${+E.k ? top(3) : ""}`;
+        app.innerHTML = `<section class="ts c${+E.k % 4}"><b>Série ${+E.k + 1} sur ${+E.ns}</b><h1>${esc(E.nom)}</h1><b>${esc(nivTxt(E.niv))}</b></section>`;
       } else if (E.ph == "attente") {
         app.innerHTML = `<section class="ts c${+E.k % 4}"><b>${esc(E.nom)}, titre ${+E.i % +E.nq + 1} sur ${+E.nq}</b><h1>Tendez l’oreille</h1></section>`;
       } else if (E.ph == "question") {
@@ -14510,16 +14704,18 @@ var mqtt = (() => {
         <section class="tq"><div>${E.snd ? `<div class="eq" aria-hidden="true">${"<i></i>".repeat(9)}</div>` : ""}<h1>${esc(E.t)}</h1></div><div id="ch" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle id="chc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="chn"></span></div></section>${E.z ? `<div class="tb ${E.bz ? "c2" : ""}">${E.bz ? esc(E.bz) + " a buzzé !" : "Buzzez sur votre téléphone"}</div>` : rep()}`;
       } else if (E.ph == "reponse") {
         app.innerHTML = `<b>${ou()}</b>${E.z ? `<div class="tb ${E.gain ? "c2" : ""}">${gagne(E.gain)}</div>` : `<h1 class="tr">${esc(E.t)}</h1>${rep()}`}${top(5)}`;
+      } else if (E.ph == "theme") {
+        app.innerHTML = `<div class="row"><b>Fin de la série ${+E.k + 1} sur ${+E.ns}</b></div><h1>${esc(E.nom)}</h1><div class="bilan">${lignesRang(L(E.top).slice(0, 8), true)}</div>`;
       } else if (E.ph == "fin") {
         const p = L(E.top).filter((j) => j[2] == 1).map((j) => j[0]);
         app.innerHTML = `<h1>${p.length > 1 ? "Égalité : " : "Victoire de "}${esc(p.join(", "))}</h1><section class="pod">${[1, 0, 2].map((i) => {
           const j = L(E.top)[i];
           return j ? `<div class="p${i}"><b class="n">${esc(j[0])}</b><span>${pts(+j[1])}</span><i class="big c${i}">${+j[2]}</i></div>` : "<div></div>";
-        }).join("")}</section>`;
+        }).join("")}</section>${L(E.top).length > 3 ? `<div class="reste">${lignesRang(L(E.top).slice(3, 9))}</div>` : ""}`;
       }
     }
   };
-  var melodie = melodie2, animateur = animateur2, joueur = joueur2, ecranTele = ecranTele2;
+  var melodie = melodie2, bruit = bruit2, ticTac = ticTac2, animateur = animateur2, joueur = joueur2, ecranTele = ecranTele2;
   const RELAIS = { A: "wss://broker.emqx.io:8084/mqtt", B: "wss://broker.hivemq.com:8884/mqtt" };
   const NS = 5, NQ = 10;
   const NIV = { F: "Facile", M: "Moyen", D: "Difficile" }, BESOIN = { F: [10, 0], M: [5, 5], D: [0, 10] };
@@ -15162,6 +15358,8 @@ var mqtt = (() => {
   const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => ABC[x % ABC.length]).join("");
   const FORMES = ['<path d="M12 2 23 21H1z"/>', '<path d="M12 1 23 12 12 23 1 12z"/>', '<circle cx="12" cy="12" r="10.5"/>', '<path d="M2 2h20v20H2z"/>'].map((p) => `<svg class="s" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
+  const fleche = (m) => m > 0 ? `<em class="up">▲ ${+m}</em>` : m < 0 ? `<em class="dn">▼ ${-m}</em>` : "";
+  const lignesRang = (t, serie, moi) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi !== void 0 && j[0] === moi ? "moi" : ""}"><span>${+j[2]}</span><span class="n">${esc(j[0])} ${serie ? fleche(+j[4]) : ""}</span>${serie ? `<small>+ ${pts(+j[3])}</small>` : ""}<span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
   const gagne = (g) => Array.isArray(g) ? `${esc(g[0])} marque ${pts(+g[1])}` : "Personne n’a trouvé";
   const TV = '<svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2zM4.5 6.5v8h15v-8zM7 19h10v2H7z" fill-rule="evenodd"/></svg>';
   const pts = (n) => n.toLocaleString("fr-FR") + (n > 1 ? " points" : " point");
@@ -15286,6 +15484,15 @@ var mqtt = (() => {
     document.addEventListener("visibilitychange", g);
     addEventListener("online", g);
   };
+  const BRUITS = {
+    tic: [[1100, 0.035, 0.1, "triangle"]],
+    taf: [[760, 0.035, 0.1, "triangle"]],
+    presse: [[1500, 0.08, 0.3, "square"]],
+    fin: [[330, 0.18, 0.3, "square"], [220, 0.45, 0.3, "square"]],
+    touche: [[620, 0.1, 0.25, "triangle", 1100]],
+    buzz: [[190, 0.35, 0.35, "sawtooth", 150]]
+  };
+  let ticVu = "";
   const base = (c) => "quizdirect/v1/" + c;
   addEventListener("hashchange", () => location.reload());
   const bonCode = (c) => /^[A-Z0-9]{6}$/.test(c) && !!RELAIS[c[0]];
