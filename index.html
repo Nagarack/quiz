@@ -14587,14 +14587,15 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       } else {
         const t = quiz.themes.find((t2) => t2.id === "mesrepl"), c = quiz.themes.find((t2) => t2.id === "mescultes");
         $("#jfd").textContent = t ? `Connecté. ${t.q.length} répliques prêtes${c ? `, et ${c.q.length} choisies par vous` : ""}.` : "Connecté.";
-        $("#jfc").innerHTML = `<label class="row chk"><input type="checkbox" id="jsage" ${P.gros ? "" : "checked"}> Éviter les gros mots</label><div class="row"><button class="cl" data-j="creer">${t ? "Tirer d’autres répliques" : "Créer la série de répliques"}</button><button class="cl" data-j="sortir">Déconnecter</button></div>
+        $("#jfc").innerHTML = `<label class="row chk"><input type="checkbox" id="jsage" ${P.gros ? "" : "checked"}> Éviter les gros mots</label><label class="row chk"><input type="checkbox" id="jvf" ${P.vf ? "checked" : ""}> Seulement les films en version française</label><div class="row"><button class="cl" data-j="creer">${t ? "Tirer d’autres répliques" : "Créer la série de répliques"}</button><button class="cl" data-j="sortir">Déconnecter</button></div>
         <form id="jch" style="display:grid;gap:10px;margin-top:12px"><label>Chercher une réplique précise<input id="jq" autocomplete="off" placeholder="Quelques mots de la réplique"></label><button class="cl">Chercher</button></form><div id="jres"></div>`;
         $("#jsage").onchange = (e) => mem.set(LS, "qz_pc", { ...PCS(), gros: !e.target.checked });
+        $("#jvf").onchange = (e) => mem.set(LS, "qz_pc", { ...PCS(), vf: e.target.checked });
         $("#jch").onsubmit = chercherRep;
       }
     }
     async function creerRep(dit2) {
-      const F = await lireFilms(dit2), sage = !PCS().gros;
+      const F = (await lireFilms(dit2)).filter((f) => !PCS().vf || f.fr), sage = !PCS().gros;
       let R = [];
       const n = Math.max(1, Math.min(4, Math.ceil(60 / F.length)));
       for (const f of F) {
@@ -14739,7 +14740,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
             vuePc("jf");
           }
         } catch (x) {
-          dit2((x == null ? void 0 : x.message) === "peu" || (x == null ? void 0 : x.message) === "vide" ? "Pas assez de films avec des sous-titres français." : erreurPc(x));
+          dit2((x == null ? void 0 : x.message) === "peu" || (x == null ? void 0 : x.message) === "vide" ? "Pas assez de films avec des sous-titres français" + (PCS().vf ? " et une version française." : ".") : erreurPc(x));
         }
         if (b.isConnected) b.disabled = false;
       };

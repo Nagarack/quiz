@@ -1635,13 +1635,13 @@ function animateur(){
     if(!P.jf){$('#jfd').textContent='Pas encore connecté.';$('#jfc').innerHTML=formPc('jf','Jellyfin')}
     else{
       const t=quiz.themes.find(t=>t.id==='mesrepl'),c=quiz.themes.find(t=>t.id==='mescultes');$('#jfd').textContent=t?`Connecté. ${t.q.length} répliques prêtes${c?`, et ${c.q.length} choisies par vous`:''}.`:'Connecté.';
-      $('#jfc').innerHTML=`<label class="row chk"><input type="checkbox" id="jsage" ${P.gros?'':'checked'}> Éviter les gros mots</label><div class="row"><button class="cl" data-j="creer">${t?'Tirer d’autres répliques':'Créer la série de répliques'}</button><button class="cl" data-j="sortir">Déconnecter</button></div>
+      $('#jfc').innerHTML=`<label class="row chk"><input type="checkbox" id="jsage" ${P.gros?'':'checked'}> Éviter les gros mots</label><label class="row chk"><input type="checkbox" id="jvf" ${P.vf?'checked':''}> Seulement les films en version française</label><div class="row"><button class="cl" data-j="creer">${t?'Tirer d’autres répliques':'Créer la série de répliques'}</button><button class="cl" data-j="sortir">Déconnecter</button></div>
         <form id="jch" style="display:grid;gap:10px;margin-top:12px"><label>Chercher une réplique précise<input id="jq" autocomplete="off" placeholder="Quelques mots de la réplique"></label><button class="cl">Chercher</button></form><div id="jres"></div>`;
-      $('#jsage').onchange=e=>mem.set(LS,'qz_pc',{...PCS(),gros:!e.target.checked});$('#jch').onsubmit=chercherRep;
+      $('#jsage').onchange=e=>mem.set(LS,'qz_pc',{...PCS(),gros:!e.target.checked});$('#jvf').onchange=e=>mem.set(LS,'qz_pc',{...PCS(),vf:e.target.checked});$('#jch').onsubmit=chercherRep;
     }
   }
   async function creerRep(dit){
-    const F=await lireFilms(dit),sage=!PCS().gros;let R=[];const n=Math.max(1,Math.min(4,Math.ceil(60/F.length)));
+    const F=(await lireFilms(dit)).filter(f=>!PCS().vf||f.fr),sage=!PCS().gros;let R=[];const n=Math.max(1,Math.min(4,Math.ceil(60/F.length)));
     for(const f of F){const C=melange(repliques(f.L,f,sage)).slice(0,n);for(const [a,b,t] of C)R.push(questionRep(f,F,a,b,t))}
     if(new Set(F.map(f=>f.n)).size<4||R.length<NQ)throw Error('peu');R=melange(R).slice(0,120);themeAuto('mesrepl','Répliques de mes films',niveaux(R),{rep:1});return R.length;
   }
@@ -1675,7 +1675,7 @@ function animateur(){
         if(n=='sortir'){const P=PCS();delete P.nav;mem.set(LS,'qz_pc',P);indexer([]);sons(s=>s.delete('nav-index')).catch(()=>{});vuFic=new Map();choix();musiques();vuePc('nav')}
         if(j=='creer'){const k=await creerRep(dit);vuePc('jf');$('#jfd').textContent=`${k} répliques prêtes. La série « Répliques de mes films » est dans l’onglet Ma partie.`}
         if(j=='sortir'){const P=PCS();delete P.jf;mem.set(LS,'qz_pc',P);FILMS=null;vuePc('jf')}
-      }catch(x){dit(x?.message==='peu'||x?.message==='vide'?'Pas assez de films avec des sous-titres français.':erreurPc(x))}
+      }catch(x){dit(x?.message==='peu'||x?.message==='vide'?'Pas assez de films avec des sous-titres français'+(PCS().vf?' et une version française.':'.'):erreurPc(x))}
       if(b.isConnected)b.disabled=false;
     };
   }
