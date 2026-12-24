@@ -818,6 +818,119 @@ label {
 [hidden] {
   display: none !important;
 }
+#pz {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+  padding: 24px;
+  background: var(--c1);
+  color: #fff;
+}
+#pz h1 {
+  font-size: 14vh;
+  font-size: clamp(48px, 14vh, 160px);
+}
+#pz b {
+  font-size: 3vh;
+  font-size: max(18px, 3vh);
+}
+#pz button {
+  color: var(--ink);
+  background: var(--paper);
+  flex: none;
+}
+.rate {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 18px;
+  padding: 18px;
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  justify-items: center;
+}
+.rate b {
+  font-size: 6vw;
+  font-size: clamp(26px, 6vw, 40px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tele .rate {
+  padding: 3vh 3vw;
+  font-size: 3.4vh;
+  flex: 1;
+  align-content: center;
+}
+.tele .rate b {
+  font-size: 8vh;
+}
+#pz.barre {
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+#pz.barre b {
+  font-size: 17px;
+  text-align: left;
+}
+#vp {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  font-size: 16px;
+  min-height: 48px;
+  box-shadow: 0 0 0 3px var(--ink);
+  white-space: nowrap;
+}
+#vp[aria-pressed=true] {
+  background: var(--ink);
+  color: #fff;
+}
+.avote #app {
+  padding-bottom: 90px;
+}
+.a.ote {
+  opacity: .22;
+  text-decoration: line-through;
+}
+.m16.gros button {
+  font-size: 30px;
+  font-weight: 800;
+}
+#mode {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  background: var(--bg);
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: 420px;
+  grid-template-columns: min(420px, 100%);
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  overflow: auto;
+}
+#mode button {
+  min-height: 64px;
+  font-size: 20px;
+}
 #c321 {
   position: fixed;
   top: 0;
@@ -14374,33 +14487,29 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         });
         return () => null;
       },
-      memoire() {
-        const S = [ent(4)];
-        let k = 0;
-        el.innerHTML = `<p class="mi"></p><div class="m4">${FORMES.map((f, i) => `<button class="c${i}" data-k="${i}" aria-label="Forme ${i + 1}">${f}</button>`).join("")}</div>`;
-        const B = el.querySelectorAll("button"), p = el.querySelector("p"), eclat = (i, t) => {
-          B[i].classList.add("on");
-          apres(() => B[i].classList.remove("on"), t);
+      intrus() {
+        const P = ["OQ", "EF", "69", "MN", "bd", "IL", "8B", "CG", "VW", "17", "PR", "5S", "pq", "XK", "2Z", "UV"];
+        let n = 0, v = -1, d = -1;
+        el.innerHTML = '<p class="mi"></p><div class="m16 gros"></div>';
+        const p = el.querySelector("p"), g2 = el.querySelector("div");
+        const suiv = () => {
+          let c;
+          do
+            c = ent(P.length);
+          while (c === d);
+          d = c;
+          const s = ent(2);
+          v = ent(16);
+          g2.innerHTML = Array.from({ length: 16 }, (_, i) => `<button data-k="${i}">${P[c][i === v ? 1 - s : s]}</button>`).join("");
+          p.textContent = n + " trouvé" + (n > 1 ? "s" : "");
         };
-        const tour = () => {
-          S.push(ent(4));
-          k = 0;
-          el.onpointerdown = null;
-          p.textContent = "Regardez";
-          S.forEach((x, i) => apres(() => eclat(x, 300), 500 + i * 480));
-          apres(() => {
-            p.textContent = "À vous";
-            appui((x) => {
-              if (!x) return;
-              const i = +x.dataset.k;
-              eclat(i, 130);
-              if (i !== S[k]) return clore(S.length - 1);
-              if (++k === S.length) apres(tour, 250), el.onpointerdown = null;
-            });
-          }, 500 + S.length * 480);
-        };
-        tour();
-        return () => S.length - 1;
+        suiv();
+        appui((x) => {
+          if (!x) return;
+          n = +x.dataset.k === v ? n + 1 : Math.max(0, n - 1);
+          suiv();
+        });
+        return () => n;
       },
       couleurs() {
         const N = ["Rouge", "Bleu", "Vert", "Violet"];
@@ -15764,6 +15873,13 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         garderVivant2(document.hidden && ![S.qs[S.i], S.qs[S.k * NQ]].some((q) => q && (q.z || manuel(q))));
         if (S.ph == "question" && reste() <= 0) reveler();
         if (S.ph == "mj" && Date.now() > S.mg.fin) finMini();
+        if (S.pz || $("#pz")) barrePause();
+        if (S.ph == "question" && S.rx === void 0 && S.ox >= 0 && reste() <= S.dq / 2) {
+          S.rx = S.ox;
+          garder();
+          diffuser();
+        }
+        if (S.ph == "question") oter(S.rx);
         if (S.ph == "pret" && (Date.now() > S.pf || tousPrets() && Date.now() > S.pa)) serie(0);
         const r = resteAuto();
         if (r !== null) {
@@ -15800,6 +15916,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       return { serie: q && (q.z || manuel(q)) ? 0 : S.k ? 13e3 : 18e3, reponse: ((_a2 = S.qs[S.i]) == null ? void 0 : _a2.e) ? 9e3 : 7e3, theme: 14e3, mjr: 1e4, mjb: 13e3 }[S.ph] || 0;
     }
     function resteAuto() {
+      if (enPause()) return null;
       const c = cleAuto();
       if (S.go3 === c) return S.cdf - Date.now();
       const d = S.auto ? dureeAuto() : 0;
@@ -15810,6 +15927,53 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       }
       return S.cdf - Date.now();
     }
+    const entre = () => ["serie", "reponse", "theme", "mjr", "mjb"].includes(S.ph), enPause = () => !!S.pz && entre();
+    const votants = () => Object.keys(S.J).filter((i) => i !== CHEF), faut = () => Math.floor(votants().length / 2) + 1, voix = () => votants().filter((i) => S.vp && S.vp[i]).length;
+    function voter(id, oui) {
+      if (S.vo === false || /^(salon|pret|fin)$/.test(S.ph)) return;
+      S.vp = S.vp || {};
+      if (oui) S.vp[id] = 1;
+      else delete S.vp[id];
+      if (voix() >= faut()) {
+        if (S.pz) return reprendre();
+        S.pz = true;
+        S.vp = {};
+      }
+      garder();
+      diffuser();
+      barrePause();
+    }
+    function reprendre() {
+      S.pz = false;
+      S.vp = {};
+      S.cdk = null;
+      S.go3 = "";
+      garder();
+      diffuser();
+      barrePause();
+    }
+    function barrePause() {
+      let e = $("#pz");
+      if (!S || !S.pz) {
+        if (e) e.remove();
+        return;
+      }
+      if (!e) {
+        e = document.createElement("div");
+        e.id = "pz";
+        e.className = "barre";
+        e.innerHTML = "<b></b><button>Reprendre</button>";
+        e.querySelector("button").onclick = reprendre;
+        document.body.append(e);
+      }
+      e.querySelector("b").textContent = enPause() ? `Pause votée par les joueurs (${voix()} sur ${faut()} pour reprendre)` : "Pause votée : elle commence après cette épreuve";
+    }
+    const aOter = () => {
+      const q = S.qs[S.i];
+      if (S.rt === false || q.z || q.o.length < 3) return -1;
+      const L = q.o.map((_, k) => k).filter((k) => k !== q.b);
+      return L[Math.floor(Math.random() * L.length)];
+    };
     const auto321 = () => {
       const q = S.qs[S.k * NQ];
       return !(q.z || manuel(q));
@@ -15835,6 +15999,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       else {
         R.push(q.e ? "Écoutez la réplique et retrouvez d’où elle vient." : q.a || q.m || q.w ? "Écoutez l’extrait et trouvez le bon titre." : q.img ? "Regardez l’image et choisissez la bonne réponse." : "Une question, quatre réponses : touchez la bonne sur votre téléphone.", `${S.duree} secondes par question. Plus vous êtes rapide, plus vous marquez : jusqu’à 1 000 points.`);
       }
+      if (S.rt !== false && !q.z) R.push("À la moitié du temps, une mauvaise réponse disparaît.");
       if (S.bo) {
         if (!q.z) R.push("À partir de 3 bonnes réponses d’affilée : 100 points de bonus.");
         R.push(`La question ${NQ}, la dernière, compte double.`);
@@ -15934,7 +16099,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function etatTele() {
       const e = etat(), q = S.qs[S.i];
       e.code = S.code;
-      e.series = S.series.map((n, i) => [n, S.niv[i]]);
+      e.series = S.series.map((n, i) => [S.su ? "Thème surprise" : n, S.niv[i]]);
       if (S.ph == "salon" || S.ph == "pret") e.noms = J().slice(-60).map((j) => j.p);
       else e.top = S.ph == "reponse" ? surQ(24) : tableau(24);
       if (S.ph == "mj") e.mn = Object.keys(S.mg.r).length;
@@ -16159,6 +16324,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         e.snd = !!(q.a || q.m || q.z || q.w);
         e.reste = reste();
         e.duree = S.dq;
+        if (S.rx >= 0) e.x = S.rx;
         if (q.flou) e.flou = 1;
         if (q.z) {
           e.z = 1;
@@ -16179,6 +16345,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       }
       if (S.ph == "fin") e.rev = devoile();
       e.mu = S.mu !== false;
+      if (S.vo !== false && votants().length && !/^(salon|pret|fin)$/.test(S.ph)) {
+        e.vp = [voix(), faut()];
+        if (S.pz) e.pz = enPause() ? 2 : 1;
+      }
       const ra = resteAuto();
       if (ra !== null) e.cd = Math.max(0, ra);
       if (S.ph == "serie") {
@@ -16277,6 +16447,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         net.publish(base(S.code) + "/u/" + id, JSON.stringify({ k: "etat", e: etat() }), { qos: 1 });
         if (["serie", "reponse", "theme", "fin", "mjb"].includes(S.ph) && S.i >= 0) bilan(id);
       }
+      if (m.k == "vp" && j) return voter(id, !!m.o);
       if (m.k == "pret" && j && S.ph == "pret") {
         if (!S.prets[id]) {
           S.prets[id] = 1;
@@ -16518,6 +16689,8 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function demarrer() {
       noter();
       S.ph = "question";
+      S.rx = void 0;
+      S.ox = aOter();
       S.dq = 1e3 * (S.qs[S.i].z ? Math.max(30, S.duree) : S.duree);
       S.fin = Date.now() + S.dq;
       garder();
@@ -16560,6 +16733,8 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function etape(ph) {
       S.ph = ph;
       if (ph == "fin") {
+        S.pz = false;
+        S.vp = {};
         S.tfin = Date.now();
         S.susp = !!S.bo && teleOk;
       }
@@ -16574,6 +16749,8 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       S.mg = null;
       S.go3 = S.pause = "";
       S.prets = {};
+      S.pz = false;
+      S.vp = {};
       S.ph = "salon";
       S.i = -1;
       S.k = 0;
@@ -16590,6 +16767,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       dessiner();
     }
     function suite() {
+      if (enPause()) return reprendre();
       const c = cleAuto();
       if (S.ph == "serie" && auto321() && S.go3 !== c && !mem.get(LS, "qz_sans321")) {
         S.go3 = c;
@@ -16602,6 +16780,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function passer() {
       if (S.ph == "salon") {
         if (!J().length) return;
+        if (S.su) {
+          const n = tirer(S.ch.map((c) => c.n), S.vus || []);
+          if (n.length === S.ch.length) composer(n);
+        }
         if (mem.get(LS, "qz_sanspret")) return serie(0);
         S.ph = "pret";
         S.prets = S.J[CHEF] ? { [CHEF]: 1 } : {};
@@ -16627,6 +16809,8 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       else if (S.ph == "mjb") serie(S.k + 1);
     }
     function fermer() {
+      var _a2;
+      (_a2 = $("#pz")) == null ? void 0 : _a2.remove();
       arret();
       fond2("");
       stopMini();
@@ -16771,7 +16955,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         diffuser();
         if (S.br) bruit2("touche");
       };
-      for (const [e, c, k, d] of [["#omj", "mj", "qz_mini", true], ["#oau", "auto", "qz_auto2", true], ["#omu", "mu", "qz_fond", true], ["#obo", "bo", "qz_bonus", true]]) {
+      for (const [e, c, k, d] of [["#omj", "mj", "qz_mini", true], ["#oau", "auto", "qz_auto2", true], ["#omu", "mu", "qz_fond", true], ["#ovo", "vo", "qz_vote", true], ["#ort", "rt", "qz_retire", true], ["#osu", "su", "qz_surprise", false], ["#obo", "bo", "qz_bonus", true]]) {
         if (S[c] === void 0) {
           const v = mem.get(LS, k);
           S[c] = v === null ? d : !!v;
@@ -16781,12 +16965,17 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           S[c] = x.target.checked;
           mem.set(LS, k, S[c]);
           garder();
+          cacher();
+          diffuser();
         };
       }
-      if (S.eq === void 0) {
-        S.eq = 0;
+      function cacher() {
+        $("#ose").hidden = $("#autres").hidden = !!S.su;
+        const b = $("#autres").nextElementSibling;
+        if (b) b.hidden = !!S.su;
       }
-      $("#oeq").value = S.eq;
+      if (S.eq === void 0 && mem.get(LS, "qz_sansq")) S.eq = 0;
+      $("#oeq").value = S.eq || 0;
       $("#oeq").onchange = (e) => {
         S.eq = +e.target.value;
         J().forEach((j) => {
@@ -16811,7 +17000,24 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         S.duree = +e.target.value;
         garder();
       };
+      if (S.eq === void 0) {
+        const d = document.createElement("div");
+        d.id = "mode";
+        d.setAttribute("role", "dialog");
+        d.setAttribute("aria-label", "Solo ou équipes");
+        d.innerHTML = `<h1>Solo ou en équipes ?</h1><button class="go" data-n="0">Chacun pour soi</button>${[2, 3, 4].map((n) => `<button data-n="${n}">${n} équipes</button>`).join("")}<p>Les joueurs peuvent déjà scanner le QR code sur la télé. Vous pourrez encore changer dans les options.</p>`;
+        d.onclick = (e) => {
+          const n = e.target.dataset.n;
+          if (n === void 0) return;
+          d.remove();
+          $("#oeq").value = n;
+          $("#oeq").onchange({ target: { value: n } });
+        };
+        app.append(d);
+        d.querySelector("button").focus();
+      }
       choixSeries(0);
+      cacher();
     }
     function dessiner() {
       var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
@@ -16833,6 +17039,9 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           <label class="row chk"><input type="checkbox" id="oau"> Tout enchaîner tout seul</label>
           <label class="row chk"><input type="checkbox" id="omu"> Musique de fond</label>
           <label class="row chk"><input type="checkbox" id="obo"> Bonus et podium dévoilé</label>
+          <label class="row chk"><input type="checkbox" id="ort"> Retirer une mauvaise réponse à mi-temps</label>
+          <label class="row chk"><input type="checkbox" id="ovo"> Les joueurs peuvent voter une pause</label>
+          <label class="row chk"><input type="checkbox" id="osu"> Thèmes surprise : tirés au hasard au lancement</label>
           <label>Équipes<select id="oeq"><option value="0">Chacun pour soi</option>${[2, 3, 4].map((n) => `<option value="${n}">${n} équipes</option>`).join("")}</select></label><div id="ceq"></div>
           <label>Séries de 10 questions<select id="ons">${NB.map((n) => `<option value="${n}" ${n === NS ? "selected" : ""}>${n} séries</option>`).join("")}</select></label><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></div>
         <div><h2 id="nbj" aria-live="polite"></h2><div class="ppl" id="ppl"></div></div></div></section>`;
@@ -16935,14 +17144,14 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         }).length);
         app.innerHTML = `<div class="row"><b>${ou}</b><button class="go sp" id="go">${(S.i + 1) % NQ ? "Question suivante" : "Résumé de la série"}</button></div>${q.img ? vueImg(srcImg(q.img)) : ""}<h1>${q.z ? gagne(S.gain) : esc(q.t)}</h1>${q.e ? `<p class="cit">« ${esc(q.e)} »</p>` : ""}
         <div class="ans">${q.o.map((o, k) => `<div class="a c${k} ${k === q.b ? "ok" : "no"}">${FORMES[k]}<span>${esc(o)}</span><b>${v[k]}</b></div>`).join("")}</div>
-        ${chef ? `<p><b>${mien == null ? "Vous n’avez pas répondu." : mien === q.b ? "Bonne réponse, + " + pts(S.J[CHEF].r[S.i][1]) + (S.J[CHEF].r[S.i][2] > 2 ? ` (série de ${S.J[CHEF].r[S.i][2]})` : "") : "Raté pour vous."}</b></p>` : ""}<h2>Sur cette question</h2>${lignesQ(surQ(300), (_e = S.J[CHEF]) == null ? void 0 : _e.p)}`;
+        ${chef ? `<p><b>${mien == null ? "Vous n’avez pas répondu." : mien === q.b ? "Bonne réponse, + " + pts(S.J[CHEF].r[S.i][1]) + (S.J[CHEF].r[S.i][2] > 2 ? ` (série de ${S.J[CHEF].r[S.i][2]})` : "") : "Raté pour vous."}</b></p>` : ""}${!q.z && vide(surQ(1)) ? rate(q.o[q.b]) : `<h2>Sur cette question</h2>${lignesQ(surQ(300), (_e = S.J[CHEF]) == null ? void 0 : _e.p)}`}`;
       }
       if (S.ph == "theme") {
         const m = S.J[CHEF];
         app.innerHTML = `<div class="row"><b>Fin de la série ${S.k + 1} sur ${NS}</b><button class="go sp" id="go">${S.i + 1 < S.qs.length ? S.mj ? "Mini-jeu" : "Série suivante" : "Voir le podium"}</button>${S.mj && S.i + 1 < S.qs.length ? '<button id="pmj">Passer le mini-jeu</button>' : ""}</div>
-        ${S.k + 1 < NS ? `<div class="tvb suiv"><b>${S.k + 2 < NS ? "Prochaines séries" : "Dernière série"}</b><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></div>` : ""}
+        ${S.k + 1 < NS && !S.su ? `<div class="tvb suiv"><b>${S.k + 2 < NS ? "Prochaines séries" : "Dernière série"}</b><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></div>` : ""}
         <h1>${esc(S.series[S.k])}</h1>${m && ouvert(q) ? `<p><b>${pl(bons(m), "bonne")} ${bons(m) > 1 ? "réponses" : "réponse"} sur ${NQ} pour vous, + ${pts(gain(m))}</b></p>` : ""}${bandeEq(equipes(), m == null ? void 0 : m.e)}<h2>Classement</h2>${lignesRang(tableau(300), true, m == null ? void 0 : m.p)}`;
-        if (S.k + 1 < NS) choixSeries(S.k + 1);
+        if (S.k + 1 < NS && !S.su) choixSeries(S.k + 1);
         if ($("#pmj")) $("#pmj").onclick = () => serie(S.k + 1);
       }
       if (S.ph == "mjr") app.innerHTML = `<div class="row"><b>Mini-jeu</b><button class="go sp" id="go">Lancer le mini-jeu</button></div><div class="intro c3"><h1>${MINI[S.mg.g].nom}</h1><p style="font-size:20px;margin-top:16px">${MINI[S.mg.g].r}</p><p style="margin-top:12px;font-weight:600">1 000 points pour le premier, 200 pour le dernier</p></div>${S.J[CHEF] ? "<p>Vous jouez aussi : le jeu s’ouvre ici.</p>" : ""}`;
@@ -17050,7 +17259,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     } else accueil();
   }, joueur2 = function(code2, inv) {
     const K = "qz_j_" + code2;
-    let M = mem.get(LS, K) || { id: rnd(12), p: moi().p || "" }, E = null, B = null, choix = null, confirme = false, mjr = null, mjs = null, mjid = "", vu = 0, dans = false, vue = "", net = null, fini = false, fin = 0, jePret = false, cdF = 0, mjF = 0;
+    let M = mem.get(LS, K) || { id: rnd(12), p: moi().p || "" }, E = null, B = null, choix = null, confirme = false, mjr = null, mjs = null, mjid = "", vu = 0, dans = false, vue = "", net = null, fini = false, fin = 0, jePret = false, cdF = 0, mjF = 0, jv = false;
     let ph = { v: moi().photo ? 1 : 0, ok: 0 }, cleJ = null;
     const AV = /* @__PURE__ */ new Map();
     let avT = 0;
@@ -17124,6 +17333,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         if (t == T + "/h") {
           if (m.ph == "ferme") {
             fini = true;
+            vote();
             off("");
             carte("<h1>La salle est fermée</h1><p>Merci d’avoir joué.</p>");
           } else if (dans) maj(m);
@@ -17200,6 +17410,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       }
       if (m.k == "exclu") {
         fini = true;
+        vote();
         off("");
         M.id = rnd(12);
         mem.set(LS, K, null);
@@ -17232,9 +17443,50 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       if (e.ph != "pret") jePret = false;
       cdF = vise(cdF, e, E);
       if (e.ph == "mj") mjF = vise(mjF, { ...e, cd: +e.reste - MJ1 }, E);
+      if (!e.vp || !e.vp[0] || E && E.pz > 0 !== e.pz > 0) jv = false;
       E = e;
       peindre();
       repeindreAv();
+      if (E.ph == "question" && choix === null) oter(E.x);
+      vote();
+    }
+    function vote() {
+      const bon = dans && !fini && E && E.vp, env = () => {
+        var _a;
+        jv = !jv;
+        pub({ k: "vp", o: jv });
+        (_a = navigator.vibrate) == null ? void 0 : _a.call(navigator, 30);
+        vote();
+      };
+      let b = $("#vp"), z = $("#pz");
+      const v = bon && E.pz !== 2 && !E.pz && E.ph != "mj" && E.ph != "attente" && !(E.ph == "question" && (E.z || choix === null)), p = bon && E.pz === 2;
+      if (!v) {
+        b == null ? void 0 : b.remove();
+      } else {
+        if (!b) {
+          b = document.createElement("button");
+          b.id = "vp";
+          document.body.append(b);
+        }
+        b.onclick = env;
+        b.setAttribute("aria-pressed", jv);
+        b.textContent = `${jv ? "Pause demandée" : "Demander une pause"} (${+E.vp[0]} sur ${+E.vp[1]})`;
+      }
+      document.body.classList.toggle("avote", !!v);
+      if (!p) {
+        z == null ? void 0 : z.remove();
+      } else {
+        if (!z) {
+          z = document.createElement("div");
+          z.id = "pz";
+          z.innerHTML = "<h1>Pause</h1><b></b><button></button>";
+          document.body.append(z);
+        }
+        z.querySelector("b").textContent = `${+E.vp[0]} sur ${+E.vp[1]} pour reprendre`;
+        const r = z.querySelector("button");
+        r.textContent = jv ? "Prêt, on attend les autres" : "Je suis prêt à reprendre";
+        r.onclick = env;
+      }
     }
     function peindre() {
       var _a, _b;
@@ -17304,13 +17556,15 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         $(".ans").onclick = (x) => {
           var _a2;
           const b = x.target.closest(".a");
-          if (!b || choix !== null) return;
+          if (!b || b.disabled || choix !== null) return;
           choix = +b.dataset.k;
           if (E.br !== false) bruit2("touche");
           pub({ k: "rep", i: E.i, r: choix });
           (_a2 = navigator.vibrate) == null ? void 0 : _a2.call(navigator, 30);
           peindre();
+          vote();
         };
+        oter(E.x);
         return scrollTo(0, 0);
       }
       if (!B || B.i !== E.i) return carte("<h1>Résultats…</h1>");
@@ -17322,7 +17576,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       const moiEq = B.e >= 0 ? B.e : M.e;
       if (E.ph == "fin") return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>${E.eq && E.eq.length ? `<h2>${gagnants(E.eq)}</h2>${bandeEq(E.eq, moiEq)}` : ""}<h2>Classement final</h2>${lignesRang(B.top, false, M.nom)}`);
       if (B.z) return carte(`<div class="res" style="background:var(${B.ok ? "--c2" : "--ink"})"><span class="big">${B.ok ? "Bien joué" : gagne(B.gain)}</span>${B.ok ? `<b>+ ${pts(+B.g)}</b>` : ""}</div><h2>Sur cette question</h2>${lignesQ(B.qt, M.nom)}<p id="cdt"></p>`);
-      carte(`<div class="res" style="background:var(${B.ok ? "--c2" : B.rep ? "--c0" : "--ink"})"><span class="big">${B.ok ? "Bonne réponse" : B.rep ? "Raté" : "Temps écoulé"}</span><b>${B.ok ? "+ " + pts(+B.g) : "La réponse était : " + esc(B.b)}</b>${B.ok && E.x2 ? "<b>La question comptait double</b>" : ""}${B.ok && B.feu ? `<b>Série de ${+B.feu} : 100 points de bonus</b>` : ""}${E.cit ? `<span class="cit">« ${esc(E.cit)} »</span>` : ""}</div><h2>Sur cette question</h2>${lignesQ(B.qt, M.nom)}<p id="cdt"></p>`);
+      carte(`<div class="res" style="background:var(${B.ok ? "--c2" : B.rep ? "--c0" : "--ink"})"><span class="big">${B.ok ? "Bonne réponse" : B.rep ? "Raté" : "Temps écoulé"}</span><b>${B.ok ? "+ " + pts(+B.g) : vide(B.qt) ? "" : "La réponse était : " + esc(B.b)}</b>${B.ok && E.x2 ? "<b>La question comptait double</b>" : ""}${B.ok && B.feu ? `<b>Série de ${+B.feu} : 100 points de bonus</b>` : ""}${E.cit ? `<span class="cit">« ${esc(E.cit)} »</span>` : ""}</div>${vide(B.qt) ? rate(B.b) : `<h2>Sur cette question</h2>${lignesQ(B.qt, M.nom)}`}<p id="cdt"></p>`);
     }
     setInterval(() => {
       if (!E || !dans || fini) return;
@@ -17408,6 +17662,18 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       E = m;
       dessin();
       repeindreAv();
+      if (E.ph == "question") oter(E.x);
+      let z = $("#pz");
+      if (E.pz !== 2) z == null ? void 0 : z.remove();
+      else {
+        if (!z) {
+          z = document.createElement("div");
+          z.id = "pz";
+          z.innerHTML = "<h1>Pause</h1><b></b>";
+          document.body.append(z);
+        }
+        z.querySelector("b").textContent = `Votée par les joueurs. Pour reprendre, appuyez sur votre téléphone : ${+E.vp[0]} sur ${+E.vp[1]}`;
+      }
     });
     setInterval(() => {
       ping();
@@ -17572,7 +17838,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         app.innerHTML = `<div class="row"><b>${ou()}</b>${E.x2 ? '<b class="x2">Compte double</b>' : ""}<b class="sp" id="nr">${E.z ? L(E.out).length ? "Éliminés : " + L(E.out).map(esc).join(", ") : "" : `${+E.rep} / ${+E.nb} réponses`}</b></div>
         <section class="tq"><div class="${E.img ? "avecim" : ""}">${E.snd ? `<div class="eq" aria-hidden="true">${"<i></i>".repeat(9)}</div>` : ""}${imTv()}<h1>${esc(E.t)}</h1></div><div id="ch" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle id="chc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="chn"></span></div></section>${E.z ? `<div class="tb ${E.bz ? "c2" : ""}">${E.bz ? av(E.bz) + esc(E.bz) + " a buzzé !" : "Buzzez sur votre téléphone"}</div>` : rep()}`;
       } else if (E.ph == "reponse") {
-        app.innerHTML = `<div class="row"><b>${ou()}</b>${E.x2 ? '<b class="x2">Compte double</b>' : ""}${L(E.feu).length ? `<span class="sp feu">${L(E.feu).map((x) => `${esc(x[0])} : série de ${+x[1]}`).join(", ")}</span>` : ""}</div>${E.z ? `<div class="tb ${E.gain ? "c2" : ""}">${gagne(E.gain)}</div>` : `<div class="row" style="flex-wrap:nowrap;gap:2vw">${imTv("petit")}<h1 class="tr">${esc(E.t)}</h1></div>${E.cit ? `<p class="cit">« ${esc(E.cit)} »</p>` : ""}${rep()}`}<div class="row"><b>Sur cette question</b><b class="sp" id="cdt"></b></div>${enGrand(lignesQ(E.top), L(E.top).length, E.img || E.cit ? 18 : 26, E.img || E.cit ? 2 : 3, 2.8)}`;
+        app.innerHTML = `<div class="row"><b>${ou()}</b>${E.x2 ? '<b class="x2">Compte double</b>' : ""}${L(E.feu).length ? `<span class="sp feu">${L(E.feu).map((x) => `${esc(x[0])} : série de ${+x[1]}`).join(", ")}</span>` : ""}</div>${E.z ? `<div class="tb ${E.gain ? "c2" : ""}">${gagne(E.gain)}</div>` : `<div class="row" style="flex-wrap:nowrap;gap:2vw">${imTv("petit")}<h1 class="tr">${esc(E.t)}</h1></div>${E.cit ? `<p class="cit">« ${esc(E.cit)} »</p>` : ""}${rep()}`}<div class="row"><b>${!E.z && vide(E.top) ? "" : "Sur cette question"}</b><b class="sp" id="cdt"></b></div>${!E.z && vide(E.top) ? rate(L(E.o)[E.b]) : enGrand(lignesQ(E.top), L(E.top).length, E.img || E.cit ? 18 : 26, E.img || E.cit ? 2 : 3, 2.8)}`;
       } else if (E.ph == "mjr" && E.mg) {
         app.innerHTML = `<section class="ts c3"><b>Mini-jeu</b><h1>${MINI[E.mg.g].nom}</h1><b>${MINI[E.mg.g].r}</b><b>1 000 points pour le premier, 200 pour le dernier</b><b id="cdt"></b></section>`;
       } else if (E.ph == "mj" && E.mg) {
@@ -18967,6 +19233,14 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
   };
   const CDT = { pret: "Début au plus tard dans ", serie: "La série commence dans ", reponse: "La suite dans ", theme: "La suite dans ", mjr: "Le mini-jeu commence dans ", mjb: "La suite dans " };
   let c3 = "";
+  const rate = (r) => `<div class="rate"><span>Personne n’a trouvé. La bonne réponse était :</span><b>${esc(r)}</b></div>`, vide = (L) => !(Array.isArray(L) && L.some((j) => +j[1] > 0));
+  const oter = (k) => {
+    const L = document.querySelectorAll(".ans .a");
+    if (k !== void 0 && L[k] && !L[k].classList.contains("ote")) {
+      L[k].classList.add("ote");
+      L[k].disabled = true;
+    }
+  };
   const grand = (n, h, l, max = 3.9) => {
     const c = Math.max(1, Math.min(4, Math.ceil(n / l))), r = Math.max(1, Math.ceil(n / c));
     return `style="grid-auto-flow:column;grid-template-rows:repeat(${r},auto);grid-template-columns:repeat(${c},minmax(0,1fr));--f:${Math.max(1.4, Math.min(max, (h / r - 0.9) / 2.4)).toFixed(2)}vh"`;
@@ -19105,7 +19379,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     marteau: { nom: "Marteau-piqueur", r: "Touchez le bouton le plus de fois possible en 8 secondes.", d: 8, u: (s) => pl(s, "touche") },
     reflexe: { nom: "Réflexe", r: "Attendez que l’écran dise « Touchez ! », puis touchez-le le plus vite possible. Trois essais.", d: 18, u: (s) => 1e4 - s + " ms en moyenne" },
     chrono: { nom: "Dix secondes pile", r: "Le compteur se cache au bout de 3 secondes. Touchez l’écran quand il arrive à 10.", d: 16, u: (s) => "à " + vrg((2e4 - s) / 1e3, 2) + " s près" },
-    memoire: { nom: "Mémoire", r: "Regardez la suite de formes, puis refaites-la. Elle s’allonge à chaque tour.", d: 40, u: (s) => "suite de " + s },
+    intrus: { nom: "L’intrus", r: "Un seul signe est différent des autres : touchez-le, le plus de fois possible en 20 secondes. Une erreur enlève un point.", d: 20, u: (s) => s + " intrus" },
     couleurs: { nom: "Mots piégés", r: "Touchez le nom de la couleur affichée, sans lire le mot. Une erreur enlève un point.", d: 15, u: (s) => pl(s, "point") },
     ordre: { nom: "Dans l’ordre", r: "Touchez les nombres de 1 à 16 dans l’ordre, le plus vite possible.", d: 30, u: (s) => s > 100 ? vrg((1e5 - s) / 1e3, 1) + " s" : s + " sur 16" },
     cible: { nom: "Chasse à la cible", r: "Touchez la cible partout où elle apparaît. Elle ne vous attend pas.", d: 12, u: (s) => pl(s, "cible") },
