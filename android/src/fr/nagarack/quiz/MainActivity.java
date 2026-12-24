@@ -8,9 +8,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.hardware.display.DisplayManager;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.Display;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -31,7 +34,7 @@ import java.util.List;
 /** Affiche le quiz en ligne et ouvre les autres liens (Spotify) dans leur appli. */
 public class MainActivity extends Activity {
     static final String SITE = "https://nagarack.github.io/quiz/";
-    static final int FICHIER = 1;
+    static final int FICHIER = 1, PHOTO = 3;
     static final String NOTIF = "android.permission.POST_NOTIFICATIONS";
     WebView web;
     ValueCallback<Uri[]> choix;
@@ -53,7 +56,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " QuizApp/5");
+        s.setUserAgentString(s.getUserAgentString() + " QuizApp/6");
         web.addJavascriptInterface(new Pont(), "AppTele");
         ecrans = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
@@ -94,6 +97,13 @@ public class MainActivity extends Activity {
 
     /** Appelé par la page du quiz : « Envoyer sur la télé ». */
     final class Pont {
+        /** Portrait du chef : ouvre l'appareil photo, la vignette revient à la page. */
+        @JavascriptInterface public void photo() {
+            runOnUiThread(new Runnable() { public void run() {
+                try { startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra("android.intent.extras.CAMERA_FACING", 1), PHOTO); }
+                catch (Exception e) { dire("Aucun appareil photo disponible"); }
+            } });
+        }
         /** La partie commence ou finit : on la garde active même si l'appli passe en arrière-plan. */
         @JavascriptInterface public void partie(final boolean enCours) {
             runOnUiThread(new Runnable() { public void run() {
@@ -184,6 +194,15 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
 
     @Override protected void onActivityResult(int code, int res, Intent d) {
+        if (code == PHOTO) {
+            Object b = res == RESULT_OK && d != null && d.getExtras() != null ? d.getExtras().get("data") : null;
+            if (b instanceof Bitmap) {
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                ((Bitmap) b).compress(Bitmap.CompressFormat.JPEG, 90, o);
+                web.evaluateJavascript("window.__photo&&__photo('data:image/jpeg;base64," + Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP) + "')", null);
+            }
+            return;
+        }
         if (code != FICHIER || choix == null) return;
         Uri[] u = WebChromeClient.FileChooserParams.parseResult(res, d);
         if (res == RESULT_OK && d != null && d.getClipData() != null) {

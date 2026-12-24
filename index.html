@@ -791,13 +791,13 @@ label {
   font-size: 9vh;
 }
 .p0 i {
-  height: 48vh;
+  height: 26vh;
 }
 .p1 i {
-  height: 34vh;
+  height: 20vh;
 }
 .p2 i {
-  height: 24vh;
+  height: 14vh;
 }
 @media (max-aspect-ratio: 1/1) {
   .tele #app {
@@ -817,6 +817,110 @@ label {
 }
 [hidden] {
   display: none !important;
+}
+.av {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+  font:
+    800 1em/1 Rubik,
+    system-ui,
+    sans-serif;
+  vertical-align: middle;
+  margin-right: .35em;
+  flex: none;
+  padding: 0 !important;
+}
+.av.grand {
+  width: 112px;
+  height: 112px;
+  font-size: 46px;
+  margin: 0;
+  border: 4px solid var(--ink);
+}
+.cph {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.cph label {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  cursor: pointer;
+  position: relative;
+  margin: 0 !important;
+}
+.cph input {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+}
+.cph label:focus-within .av {
+  outline: 4px solid var(--c1);
+  outline-offset: 2px;
+}
+.cph p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.cph p:empty {
+  display: none;
+}
+.tvb .cph {
+  justify-items: start;
+  margin-top: 12px;
+}
+.sourd #app {
+  padding-bottom: 10vh !important;
+}
+.pod .av {
+  width: 11vh;
+  height: 11vh;
+  font-size: 5vh;
+  margin: 0 auto;
+  border: .6vh solid var(--ink);
+}
+.pod .p0 .av {
+  width: 15vh;
+  height: 15vh;
+  font-size: 7vh;
+}
+.noms span {
+  display: inline-flex;
+  align-items: center;
+}
+.noms .av {
+  width: 2.2em;
+  height: 2.2em;
+}
+.duo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3vw;
+  align-content: center;
+  align-items: start;
+}
+.duo h2 {
+  margin-bottom: 2vh;
+}
+.tele .duo li {
+  font-size: 3.2vh;
+  font-size: max(17px, 3.2vh);
+  padding: 1vh 1.4vw;
+  gap: 1vw;
 }
 #mini {
   flex: 1;
@@ -13509,6 +13613,45 @@ var mqtt = (() => {
       if (suite) bruit2("fin");
     } else if (s <= (musique ? 3 : 5)) bruit2("presse");
     else if (!musique) bruit2(s % 2 ? "tic" : "taf");
+  }, brancherPhoto2 = function(change) {
+    const z = $(".cph");
+    if (!z) return;
+    const [l, b, p] = [z.querySelector("label"), z.querySelector("button"), z.querySelector("p")], i = z.querySelector("input"), a = z.querySelector(".av");
+    const voir = () => {
+      const d = moi().photo;
+      a.style.backgroundImage = photoOk(d) ? `url(${d})` : "";
+      a.textContent = photoOk(d) ? "" : "+";
+      z.querySelector("span").textContent = photoOk(d) ? "Reprendre la photo" : "Se prendre en photo";
+      b.hidden = !photoOk(d);
+    };
+    const poser = async (s) => {
+      p.textContent = "";
+      try {
+        const d = s && await carre(s);
+        const m = moi();
+        if (d) m.photo = d;
+        else delete m.photo;
+        mem.set(LS, "qz_moi", m);
+        voir();
+        change(d || "");
+      } catch (e) {
+        p.textContent = "Cette image n’a pas pu être lue. Réessayez.";
+      }
+    };
+    i.onchange = () => {
+      const f = i.files[0];
+      if (!f) return;
+      const u = URL.createObjectURL(f);
+      poser(u).then(() => URL.revokeObjectURL(u));
+      i.value = "";
+    };
+    if (appPhoto()) l.onclick = (e) => {
+      e.preventDefault();
+      window.__photo = (d) => poser(d);
+      AppTele.photo();
+    };
+    b.onclick = () => poser("");
+    voir();
   }, mini2 = function(el, g, graine, finir) {
     let mort = false, h = graine >>> 0;
     const T = [], apres = (f, t) => T.push(setTimeout(() => {
@@ -13759,6 +13902,13 @@ var mqtt = (() => {
       }
       quiz.lot = 1;
     }
+    if (quiz.lot < 2) {
+      for (const t of EXEMPLE.themes) if (t.pl) {
+        const u = quiz.themes.find((x) => x.id === t.id);
+        if (u && !u.pl) u.pl = t.pl;
+      }
+      quiz.lot = 2;
+    }
     for (const t of EXEMPLE.themes) if (t.sp) {
       const u = quiz.themes.find((x) => x.id === t.id);
       if (u) {
@@ -13766,6 +13916,42 @@ var mqtt = (() => {
           const m = t.q.find((z) => z.l && z.o[z.b] === q.o[q.b]);
           if (m) q.l = m.l;
         }
+      }
+    }
+    let PHO = {}, cleH = null;
+    const tvs = /* @__PURE__ */ new Map(), qui = (n) => Object.keys((S == null ? void 0 : S.J) || {}).find((i) => S.J[i].p === n);
+    portrait = (n) => {
+      var _a2;
+      return ((_a2 = PHO[qui(n)]) == null ? void 0 : _a2.d) || "";
+    };
+    const avCarte = () => {
+      const r = {};
+      for (const i in S.J) if (PHO[i]) r[S.J[i].p] = PHO[i].v;
+      return r;
+    };
+    const gardePh = () => mem.set(LS, "qz_photos", { c: S.code, PHO });
+    function photoDe(id, d) {
+      if (!S.J[id]) return;
+      if (photoOk(d)) PHO[id] = { v: rnd(5), d };
+      else delete PHO[id];
+      gardePh();
+      repeindreAv();
+      sale = true;
+      diffTele();
+      for (const t of tvs.keys()) versTv(t);
+    }
+    async function versTv(t) {
+      const x = tvs.get(t);
+      if (!x || !cleH) return;
+      try {
+        x.c = x.c || await commune(cleH, x.pk);
+        for (const i in PHO) {
+          const p = PHO[i];
+          if (!S || !S.J[i] || x.a.has(p.v)) continue;
+          x.a.add(p.v);
+          envoyer(t, { k: "av", v: p.v, d: await sceller(x.c, p.d) });
+        }
+      } catch (e) {
       }
     }
     let chgOuvert = false, tele = 0, teleOk = false, teleSon = false, rejoue = 0, parti = -1, cache = false, S = mem.get(SS, "qz_partie3"), net = null, tick = 0;
@@ -14263,6 +14449,14 @@ var mqtt = (() => {
       $("#msg").textContent = "Connexion impossible. Vérifiez internet ou essayez un autre réseau, puis recommencez.";
     }
     function brancher(c) {
+      const gp = mem.get(LS, "qz_photos");
+      PHO = gp && gp.c === S.code ? gp.PHO : {};
+      tvs.clear();
+      paire().then((k) => {
+        cleH = k;
+        if (S) diffuser();
+      }).catch(() => {
+      });
       net = c;
       veille();
       dormir = eveil();
@@ -14315,36 +14509,36 @@ var mqtt = (() => {
       } catch (e) {
       }
       try {
-        const pc = new RTCPeerConnection(), dc = pc.createDataChannel("son"), moi = tl = { id, pc, dc, t: Date.now(), env: "", pret: "" };
+        const pc = new RTCPeerConnection(), dc = pc.createDataChannel("son"), moi2 = tl = { id, pc, dc, t: Date.now(), env: "", pret: "" };
         dc.onopen = () => {
           preparer();
           pied();
         };
         dc.onmessage = (e) => {
           const m = lire(e.data);
-          if (m && m.pret) moi.pret = m.pret;
+          if (m && m.pret) moi2.pret = m.pret;
         };
         await pc.setLocalDescription(await pc.createOffer());
         await glace(pc);
-        if (tl === moi) envoyer(id, { k: "offre", sdp: pc.localDescription.sdp });
+        if (tl === moi2) envoyer(id, { k: "offre", sdp: pc.localDescription.sdp });
       } catch (e) {
       }
     }
     async function preparer() {
       if (!S || !relie() || !teleSon) return;
-      const i = S.ph == "question" || S.ph == "reponse" || S.ph == "theme" || /^mj/.test(S.ph) ? S.i + 1 : S.ph == "serie" ? S.k * NQ : S.i, q = S.qs[i], c = cle(i), moi = tl;
-      if (!q || !q.a || moi.env === c) return;
-      moi.env = c;
+      const i = S.ph == "question" || S.ph == "reponse" || S.ph == "theme" || /^mj/.test(S.ph) ? S.i + 1 : S.ph == "serie" ? S.k * NQ : S.i, q = S.qs[i], c = cle(i), moi2 = tl;
+      if (!q || !q.a || moi2.env === c) return;
+      moi2.env = c;
       try {
         const b = await extrait(q.a, +q.dep || 0, S.duree + 2);
-        if (tl !== moi || moi.env !== c) return;
-        moi.dc.send(JSON.stringify({ c, n: b.byteLength }));
+        if (tl !== moi2 || moi2.env !== c) return;
+        moi2.dc.send(JSON.stringify({ c, n: b.byteLength }));
         for (let p = 0; p < b.byteLength; p += 16384) {
-          while (moi.dc.bufferedAmount > 1e6) await new Promise((r) => setTimeout(r, 15));
-          moi.dc.send(b.slice(p, p + 16384));
+          while (moi2.dc.bufferedAmount > 1e6) await new Promise((r) => setTimeout(r, 15));
+          moi2.dc.send(b.slice(p, p + 16384));
         }
       } catch (e) {
-        if (moi.env === c) moi.rate = c;
+        if (moi2.env === c) moi2.rate = c;
       }
     }
     function son() {
@@ -14366,7 +14560,11 @@ var mqtt = (() => {
       if (S.ph == "salon") e.noms = J().slice(-60).map((j) => j.p);
       else e.top = tableau(10);
       if (S.ph == "mj") e.mn = Object.keys(S.mg.r).length;
-      if (S.ph == "mjb") e.mr = resMini();
+      if (S.ph == "mjb") {
+        e.mr = resMini().slice(0, 10);
+        e.gen = genMini(10);
+      }
+      e.av = avCarte();
       if (S.ph == "question") {
         e.rep = nb(S.i);
         if (q.m && !q.a) {
@@ -14494,6 +14692,8 @@ var mqtt = (() => {
         let n = p, x = 2;
         while (Object.entries(S.J).some(([i, y]) => i !== CHEF && y.p.toLowerCase() == n.toLowerCase())) n = p + " " + x++;
         S.J[CHEF] = { ...S.J[CHEF] || { s: 0, r: {} }, p: n, chef: 1 };
+        const d = moi().photo;
+        if (d && !PHO[CHEF]) photoDe(CHEF, d);
       }
       garder();
       diffuser();
@@ -14504,6 +14704,7 @@ var mqtt = (() => {
     function etat() {
       var _a2;
       const e = { br: S.br !== false, ph: S.ph, titre: S.titre, i: S.i, k: S.k, ns: NS, nq: NQ, nom: S.series[S.k], niv: S.niv[S.k], nb: S.ph == "question" ? actifs().length : J().length };
+      if (cleH) e.hk = cleH.pub;
       if (S.ph == "question") {
         const q = S.qs[S.i];
         e.t = q.t;
@@ -14547,7 +14748,7 @@ var mqtt = (() => {
     const rang = (s) => 1 + J().filter((j) => j.s > s).length;
     function bilan(id) {
       const j = S.J[id], r = j.r[S.i];
-      envoyer(id, { k: "bilan", i: S.i, ph: S.ph, ok: !!r && r[0] === S.qs[S.i].b, rep: !!r, g: r ? r[1] : 0, s: j.s, rg: rang(j.s), nb: J().length, b: S.qs[S.i].o[S.qs[S.i].b], z: S.qs[S.i].z, gain: S.gain, ...S.ph == "theme" || S.ph == "fin" ? { top: tableau(S.ph == "fin" ? 20 : 5), gs: gain(j), bs: bons(j), mv: mouv(j) } : {}, ...S.ph == "mjb" ? { mr: S.mg.p[id] || [0, null, 0], top: resMini().slice(0, 5) } : {} });
+      envoyer(id, { k: "bilan", i: S.i, ph: S.ph, ok: !!r && r[0] === S.qs[S.i].b, rep: !!r, g: r ? r[1] : 0, s: j.s, rg: rang(j.s), nb: J().length, b: S.qs[S.i].o[S.qs[S.i].b], z: S.qs[S.i].z, gain: S.gain, ...S.ph == "theme" || S.ph == "fin" ? { top: tableau(S.ph == "fin" ? 20 : 5), gs: gain(j), bs: bons(j), mv: mouv(j) } : {}, ...S.ph == "mjb" ? { mr: S.mg.p[id] || [0, null, 0], top: resMini().slice(0, 5), gen: genMini(5), mv: mvMini(id) } : {} });
     }
     function recu(id, m) {
       var _a2, _b2;
@@ -14559,6 +14760,15 @@ var mqtt = (() => {
       if (m.k == "tv") {
         tele = Date.now();
         if (m.son) lienTele(id);
+        if (m.pk) {
+          const x = tvs.get(id), a = new Set(Array.isArray(m.av) ? m.av : []);
+          if (!x || x.pk !== m.pk) tvs.set(id, { pk: String(m.pk), a });
+          else if (Date.now() - (x.t || 0) > 9e3) {
+            x.a = a;
+            x.t = Date.now();
+          }
+          versTv(id);
+        }
         if (teleSon !== !!m.son) {
           teleSon = !!m.son;
           pied();
@@ -14584,6 +14794,17 @@ var mqtt = (() => {
         envoyer(id, { k: "ok", p: j.p, r: (_b2 = (_a2 = j.r[S.i]) == null ? void 0 : _a2[0]) != null ? _b2 : null, i: S.i });
         net.publish(base(S.code) + "/u/" + id, JSON.stringify({ k: "etat", e: etat() }), { qos: 1 });
         if (["serie", "reponse", "theme", "fin", "mjb"].includes(S.ph) && S.i >= 0) bilan(id);
+      }
+      if (m.k == "photo" && j && cleH) {
+        const v = m.v;
+        (async () => {
+          const d = m.d ? await desceller(await commune(cleH, String(m.pk)), String(m.d)) : "";
+          if (!S || !S.J[id]) return;
+          if (!d || photoOk(d)) photoDe(id, d);
+          envoyer(id, { k: "phok", v });
+        })().catch(() => {
+        });
+        return;
       }
       if (m.k == "mj" && j && S.mg && m.id === S.mg.id) {
         if (S.ph == "mj" && !(id in S.mg.r)) {
@@ -14640,6 +14861,14 @@ var mqtt = (() => {
     };
     const finis = () => `${Object.keys(S.mg.r).filter((x) => S.J[x]).length} sur ${J().length} ont fini`;
     const resMini = () => Object.entries(S.mg.p || {}).filter(([id]) => S.J[id]).map(([id, x]) => [S.J[id].p, mjTxt(S.mg.g, x[1]), x[0], x[2]]).sort((a, b) => (a[3] || 999) - (b[3] || 999));
+    const mvMini = (id) => {
+      const g = (x) => {
+        var _a2, _b2;
+        return ((_b2 = (_a2 = S.mg.p) == null ? void 0 : _a2[x]) == null ? void 0 : _b2[0]) || 0;
+      }, a = S.J[id].s - g(id);
+      return 1 + Object.keys(S.J).filter((x) => S.J[x].s - g(x) > a).length - rang(S.J[id].s);
+    };
+    const genMini = (n) => classement().slice(0, n).map((j) => [j.p, j.s, rang(j.s), 0, mvMini(j.id)]);
     function prochainMini() {
       let v = mem.get(LS, "qz_minivus");
       v = Array.isArray(v) ? v.filter((x) => MINI[x]) : [];
@@ -14669,7 +14898,7 @@ var mqtt = (() => {
       const R = Object.entries(S.mg.r).filter(([id, s]) => S.J[id] && s !== null && s > 0), n = R.length;
       S.mg.p = {};
       for (const id in S.J) {
-        const s = S.mg.r[id], rg = R.some((x) => x[0] === id) ? 1 + R.filter((x) => x[1] > s).length : 0, p = rg ? n < 2 ? 500 : Math.round(500 - 400 * (rg - 1) / (n - 1)) : 0;
+        const s = S.mg.r[id], rg = R.some((x) => x[0] === id) ? 1 + R.filter((x) => x[1] > s).length : 0, p = rg ? n < 2 ? 1e3 : Math.round(1e3 - 800 * (rg - 1) / (n - 1)) : 0;
         S.mg.p[id] = [p, s === void 0 ? null : s, rg];
         S.J[id].s += p;
       }
@@ -14823,14 +15052,14 @@ var mqtt = (() => {
       sale = true;
       $("#nbj").textContent = J().length ? pl(J().length, "joueur") + " dans la salle" : "En attente des joueurs…";
       $("#go").disabled = !J().length;
-      $("#ppl").innerHTML = Object.entries(S.J).map(([id, j]) => `<button data-id="${id}" title="Retirer ce joueur">${esc(j.p)}</button>`).join("");
+      $("#ppl").innerHTML = Object.entries(S.J).map(([id, j]) => `<button data-id="${id}" title="Retirer ce joueur">${av(j.p)}${esc(j.p)}</button>`).join("");
     }
     function compte() {
       sale = true;
       const e = $("#cpt");
       if (e) e.textContent = nb(S.i) + " / " + actifs().length + " réponses";
     }
-    const podium = (n) => `<ol class="rank">${classement().slice(0, n).map((j) => `<li><span>${rang(j.s)}</span><span class="n">${esc(j.p)}</span><span>${pts(j.s)}</span></li>`).join("")}</ol>`;
+    const podium = (n) => `<ol class="rank">${classement().slice(0, n).map((j) => `<li><span>${rang(j.s)}</span><span class="n">${av(j.p)}${esc(j.p)}</span><span>${pts(j.s)}</span></li>`).join("")}</ol>`;
     function choixSeries(d, apres = () => {
     }) {
       const err = (t) => {
@@ -14900,6 +15129,7 @@ var mqtt = (() => {
         if (cj.checked) nom.focus();
       };
       nom.onchange = () => chefJoue(true, nom.value);
+      brancherPhoto2((d) => photoDe(CHEF, d));
       if (S.br === void 0) S.br = mem.get(LS, "qz_bruit") !== false;
       $("#obr").checked = S.br;
       $("#obr").onchange = (e) => {
@@ -14928,7 +15158,7 @@ var mqtt = (() => {
       choixSeries(0);
     }
     function dessiner() {
-      var _a2, _b2, _c, _d, _e, _f;
+      var _a2, _b2, _c, _d, _e, _f, _g;
       app.className = "host";
       const q = S.qs[S.i], chef = S.J[CHEF] && ouvert(q), mien = chef ? (_a2 = S.J[CHEF].r[S.i]) == null ? void 0 : _a2[0] : null, ou = `Série ${S.k + 1}, ${esc(S.series[S.k])} : question ${S.i % NQ + 1} sur ${NQ}`;
       const adresse = adr() + "#" + S.code;
@@ -14937,10 +15167,10 @@ var mqtt = (() => {
         <div style="display:grid;gap:16px"><h1>${esc(S.titre)}</h1><p>Scannez le QR code avec l’appareil photo de votre téléphone, puis choisissez un pseudo.</p>
         <div><p>Code de la salle</p><p class="big code">${S.code}</p></div>
         <div class="row"><button class="go" id="go">Lancer le quiz</button><button id="fin">Fermer la salle</button></div>
-        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent) && !/QuizApp\/5/.test(navigator.userAgent) ? "<p>" + (/QuizApp/.test(navigator.userAgent) ? '<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>' : 'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>') + "</p>" : ""}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>.${/Android|iPhone|iPad/.test(navigator.userAgent) ? "" : " Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus."}</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/Android|iPhone|iPad/.test(navigator.userAgent) ? "" : "Ouvrir l’écran télé"}</a></p></div>
+        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent) && !/QuizApp\/6/.test(navigator.userAgent) ? "<p>" + (/QuizApp/.test(navigator.userAgent) ? '<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>' : 'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>') + "</p>" : ""}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>.${/Android|iPhone|iPad/.test(navigator.userAgent) ? "" : " Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus."}</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/Android|iPhone|iPad/.test(navigator.userAgent) ? "" : "Ouvrir l’écran télé"}</a></p></div>
         <div class="tvb"><h2>Options de la partie</h2><p>Modifiables jusqu’au lancement.</p>
           <label class="row chk"><input type="checkbox" id="cj1"> Je joue aussi</label>
-          <label id="lcj">Mon pseudo<input id="cjn" maxlength="16" autocomplete="off"></label>
+          <div id="lcj"><label>Mon pseudo<input id="cjn" maxlength="16" autocomplete="off"></label>${boutonPhoto()}</div>
           <label>Temps par question<select id="odu">${[10, 15, 20, 30, 45, 60].map((d) => `<option value="${d}" ${d === S.duree ? "selected" : ""}>${d} secondes</option>`).join("")}</select></label>
           <label class="row chk"><input type="checkbox" id="obr"> Bruitages (chrono et boutons)</label>
           <label class="row chk"><input type="checkbox" id="omj"> Un mini-jeu entre les séries</label>
@@ -14950,13 +15180,16 @@ var mqtt = (() => {
         joueurs();
         options();
         $("#ppl").onclick = (e) => {
-          const id = e.target.dataset.id;
+          var _a3;
+          const id = (_a3 = e.target.closest("button")) == null ? void 0 : _a3.dataset.id;
           if (id === CHEF) {
             chefJoue(false, S.J[CHEF].p);
             $("#cj1").checked = false;
             $("#lcj").hidden = true;
           } else if (id) {
             delete S.J[id];
+            delete PHO[id];
+            gardePh();
             garder();
             envoyer(id, { k: "exclu" });
             joueurs();
@@ -15016,9 +15249,9 @@ var mqtt = (() => {
         };
         if (q.z) $("#cpt").textContent = S.out.length ? "Éliminés : " + S.out.join(", ") : "";
         else compte();
-        const moi = S.i;
+        const moi2 = S.i;
         const t = setInterval(() => {
-          if (!S || S.ph != "question" || S.i !== moi) return clearInterval(t);
+          if (!S || S.ph != "question" || S.i !== moi2) return clearInterval(t);
           const r = reste();
           if (!$("#tps")) return clearInterval(t);
           $("#tps").style.transform = `scaleX(${r / S.dq})`;
@@ -15047,7 +15280,7 @@ var mqtt = (() => {
         if (S.k + 1 < NS) choixSeries(S.k + 1);
         if ($("#pmj")) $("#pmj").onclick = () => serie(S.k + 1);
       }
-      if (S.ph == "mjr") app.innerHTML = `<div class="row"><b>Mini-jeu</b><button class="go sp" id="go">Lancer le mini-jeu</button></div><div class="intro c3"><h1>${MINI[S.mg.g].nom}</h1><p style="font-size:20px;margin-top:16px">${MINI[S.mg.g].r}</p></div>${S.J[CHEF] ? "<p>Vous jouez aussi : le jeu s’ouvre ici.</p>" : ""}`;
+      if (S.ph == "mjr") app.innerHTML = `<div class="row"><b>Mini-jeu</b><button class="go sp" id="go">Lancer le mini-jeu</button></div><div class="intro c3"><h1>${MINI[S.mg.g].nom}</h1><p style="font-size:20px;margin-top:16px">${MINI[S.mg.g].r}</p><p style="margin-top:12px;font-weight:600">1 000 points pour le premier, 200 pour le dernier</p></div>${S.J[CHEF] ? "<p>Vous jouez aussi : le jeu s’ouvre ici.</p>" : ""}`;
       if (S.ph == "mj") {
         app.innerHTML = `<div class="row"><b>${MINI[S.mg.g].nom}</b><b class="sp" id="nm">${finis()}</b></div><div id="mini"><h2>Les joueurs sont en train de jouer</h2></div><div class="row"><button class="sp" id="go">Terminer maintenant</button></div>`;
         stopMini();
@@ -15060,10 +15293,10 @@ var mqtt = (() => {
           });
         }
       }
-      if (S.ph == "mjb") app.innerHTML = `<div class="row"><b>Résultats du mini-jeu</b><button class="go sp" id="go">Série suivante</button></div><h1>${MINI[S.mg.g].nom}</h1>${lignesMini(resMini(), (_e = S.J[CHEF]) == null ? void 0 : _e.p)}<h2>Classement</h2>${podium(5)}`;
+      if (S.ph == "mjb") app.innerHTML = `<div class="row"><b>Résultats du mini-jeu</b><button class="go sp" id="go">Série suivante</button></div><h1>${MINI[S.mg.g].nom}</h1>${lignesMini(resMini(), (_e = S.J[CHEF]) == null ? void 0 : _e.p)}<h2>Classement général</h2>${lignesRang(genMini(300), 2, (_f = S.J[CHEF]) == null ? void 0 : _f.p)}`;
       if (S.ph == "fin") {
         const p = classement().filter((j) => rang(j.s) == 1).map((j) => j.p);
-        app.innerHTML = `<h1>${p.length > 1 ? "Égalité : " : "Victoire de "}${esc(p.join(", "))}</h1><h2>Classement final</h2>${lignesRang(tableau(300), false, (_f = S.J[CHEF]) == null ? void 0 : _f.p)}
+        app.innerHTML = `<h1>${p.length > 1 ? "Égalité : " : "Victoire de "}${esc(p.join(", "))}</h1><h2>Classement final</h2>${lignesRang(tableau(300), false, (_g = S.J[CHEF]) == null ? void 0 : _g.p)}
         <div class="row"><button class="go" id="re">Rejouer avec d’autres thèmes</button><button id="fin">Fermer la salle</button></div>`;
         $("#fin").onclick = fermer;
         $("#re").onclick = () => {
@@ -15115,7 +15348,23 @@ var mqtt = (() => {
     } else accueil();
   }, joueur2 = function(code2) {
     const K = "qz_j_" + code2;
-    let M = mem.get(LS, K) || { id: rnd(12), p: "" }, E = null, B = null, choix = null, confirme = false, mjr = null, mjs = null, mjid = "", vu = 0, dans = false, vue = "", net = null, fini = false, fin = 0;
+    let M = mem.get(LS, K) || { id: rnd(12), p: moi().p || "" }, E = null, B = null, choix = null, confirme = false, mjr = null, mjs = null, mjid = "", vu = 0, dans = false, vue = "", net = null, fini = false, fin = 0;
+    let ph = { v: moi().photo ? 1 : 0, ok: 0 }, cleJ = null;
+    portrait = (n) => n === M.nom ? moi().photo || "" : "";
+    async function envoiPhoto() {
+      if (!dans || ph.v === ph.ok || !(E == null ? void 0 : E.hk)) return;
+      try {
+        cleJ = cleJ || await paire();
+        const d = moi().photo;
+        pub({ k: "photo", v: ph.v, pk: cleJ.pub, d: d ? await sceller(await commune(cleJ, E.hk), d) : "" });
+      } catch (e) {
+      }
+    }
+    const maPhoto = () => brancherPhoto2(() => {
+      ph.v++;
+      repeindreAv();
+      envoiPhoto();
+    });
     const T = base(code2), pub = (m) => (net == null ? void 0 : net.connected) && net.publish(T + "/p/" + M.id, JSON.stringify(m), { qos: 1 });
     const carte = (h) => {
       app.className = "";
@@ -15123,14 +15372,20 @@ var mqtt = (() => {
     };
     function entree(msg = "") {
       vue = "";
-      carte(`<h1>Rejoindre le quiz</h1><form id="f" style="display:grid;gap:14px"><label for="pseudo">Votre pseudo</label><input id="pseudo" maxlength="16" autocomplete="off" required style="text-align:center;font-size:22px;min-height:60px"><button class="go">Entrer</button></form><p role="alert">${msg || "Votre pseudo sera visible par tous."}</p>`);
+      carte(`<h1>Rejoindre le quiz</h1><form id="f" style="display:grid;gap:14px">${boutonPhoto()}<label for="pseudo">Votre pseudo</label><input id="pseudo" maxlength="16" autocomplete="off" required style="text-align:center;font-size:22px;min-height:60px"><button class="go">Entrer</button></form><p role="alert">${msg || "Votre pseudo et votre photo s’affichent sur la télé. La photo est facultative."}</p>`);
       $("#pseudo").value = M.p;
+      maPhoto();
+      $("#pseudo").oninput = (e) => {
+        M.p = e.target.value;
+        mem.set(LS, K, M);
+      };
       $("#f").onsubmit = (e) => {
         e.preventDefault();
         const p = $("#pseudo").value.trim();
         if (!p) return;
         M.p = p;
         mem.set(LS, K, M);
+        mem.set(LS, "qz_moi", { ...moi(), p });
         entrer();
       };
     }
@@ -15161,6 +15416,7 @@ var mqtt = (() => {
       });
       setInterval(() => {
         if (fini) return;
+        envoiPhoto();
         if (!dans) pub({ k: "salut", p: M.p });
         else if (choix !== null && !confirme && (E == null ? void 0 : E.ph) == "question") pub({ k: "rep", i: E.i, r: choix });
         else if (mjr && !mjr.ok && (E == null ? void 0 : E.ph) == "mj") pub({ k: "mj", id: mjr.id, s: mjr.s });
@@ -15184,7 +15440,11 @@ var mqtt = (() => {
           confirme = false;
         }
       }
-      if (m.k == "etat" && m.e) maj(m.e, true);
+      if (m.k == "etat" && m.e) {
+        maj(m.e, true);
+        envoiPhoto();
+      }
+      if (m.k == "phok") ph.ok = m.v;
       if (m.k == "recu" && E && m.i === E.i) {
         choix = m.r;
         confirme = true;
@@ -15237,7 +15497,7 @@ var mqtt = (() => {
         mjs();
         mjs = null;
       }
-      if (E.ph == "mjr" && E.mg) return carte(`<div class="res c3"><b>Mini-jeu</b><span class="big">${MINI[E.mg.g].nom}</span></div><p style="font-size:20px">${MINI[E.mg.g].r}</p><p>Le premier gagne 500 points. Tenez-vous prêt.</p>`);
+      if (E.ph == "mjr" && E.mg) return carte(`<div class="res c3"><b>Mini-jeu</b><span class="big">${MINI[E.mg.g].nom}</span></div><p style="font-size:20px">${MINI[E.mg.g].r}</p><p>1 000 points pour le premier, 200 pour le dernier. Tenez-vous prêt.</p>`);
       if (E.ph == "mj" && E.mg) {
         const g = E.mg.g, id = E.mg.id;
         if (mjid === id) return;
@@ -15257,12 +15517,15 @@ var mqtt = (() => {
         });
         return;
       }
-      if (E.ph == "salon") return carte(`<h1>C’est bon, ${esc(M.nom)} !</h1><p>Regardez l’écran, le quiz va bientôt commencer.</p>`);
+      if (E.ph == "salon") {
+        carte(`<h1>C’est bon, ${esc(M.nom)} !</h1>${boutonPhoto()}<p>Regardez l’écran, le quiz va bientôt commencer.</p>`);
+        return maPhoto();
+      }
       if (E.ph == "serie") return carte(`<div class="res c${+E.k % 4}"><b>Série ${+E.k + 1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><span>${esc(nivTxt(E.niv))}</span></div>${B && E.i >= 0 ? `<h2>${+B.rg}${B.rg == 1 ? "er" : "e"} sur ${+B.nb}</h2><p>${pts(+B.s)}</p>` : "<p>Préparez-vous.</p>"}`);
       if (E.ph == "attente") return carte(`<div class="res c${+E.k % 4}"><b>Titre ${+E.i % +E.nq + 1} sur ${+E.nq}</b><span class="big">Tendez l’oreille</span></div><p>Les réponses s’affichent dès que la musique démarre.</p>`);
       if (E.ph == "question" && E.z) {
-        const moi = E.bz === M.nom, ex = Array.isArray(E.out) && E.out.includes(M.nom);
-        carte(`<div class="row"><b>Série ${+E.k + 1}, titre ${+E.i % +E.nq + 1} sur ${+E.nq}</b><b class="sp" id="sec"></b></div><div class="bar"><i id="tps"></i></div>${moi ? '<div class="res c2"><span class="big">À vous !</span><b>Donnez le titre et l’artiste à voix haute.</b></div>' : E.bz ? `<div class="res c1"><span class="big">${esc(E.bz)} a buzzé</span><b>On écoute sa réponse.</b></div>` : ex ? '<div class="res c0"><span class="big">Raté</span><b>Vous pourrez buzzer au prochain titre.</b></div>' : '<button id="bz">Buzzer</button><p>Le premier qui buzze répond à voix haute.</p>'}`);
+        const moi2 = E.bz === M.nom, ex = Array.isArray(E.out) && E.out.includes(M.nom);
+        carte(`<div class="row"><b>Série ${+E.k + 1}, titre ${+E.i % +E.nq + 1} sur ${+E.nq}</b><b class="sp" id="sec"></b></div><div class="bar"><i id="tps"></i></div>${moi2 ? '<div class="res c2"><span class="big">À vous !</span><b>Donnez le titre et l’artiste à voix haute.</b></div>' : E.bz ? `<div class="res c1"><span class="big">${esc(E.bz)} a buzzé</span><b>On écoute sa réponse.</b></div>` : ex ? '<div class="res c0"><span class="big">Raté</span><b>Vous pourrez buzzer au prochain titre.</b></div>' : '<button id="bz">Buzzer</button><p>Le premier qui buzze répond à voix haute.</p>'}`);
         if ($("#bz")) $("#bz").onclick = () => {
           var _a2;
           if (E.br !== false) bruit2("buzz");
@@ -15290,7 +15553,7 @@ var mqtt = (() => {
       if (!B || B.i !== E.i) return carte("<h1>Résultats…</h1>");
       const place = `${+B.rg}${B.rg == 1 ? "er" : "e"} sur ${+B.nb}`;
       if ((E.ph == "theme" || E.ph == "fin" || E.ph == "mjb") && B.ph !== E.ph) return carte("<h1>Résultats…</h1>");
-      if (E.ph == "mjb" && E.mg && B.mr) return carte(`<div class="res c3"><b>${MINI[E.mg.g].nom}</b><span class="big">${+B.mr[2] ? +B.mr[2] + (B.mr[2] == 1 ? "er" : "e") : "Pas de score"}</span><b>${+B.mr[2] ? esc(mjTxt(E.mg.g, B.mr[1])) + ", + " + pts(+B.mr[0]) : ""}</b></div>${lignesMini(B.top, M.nom)}<h2>Au total : ${place}</h2>`);
+      if (E.ph == "mjb" && E.mg && B.mr) return carte(`<div class="res c3"><b>${MINI[E.mg.g].nom}</b><span class="big">${+B.mr[2] ? +B.mr[2] + (B.mr[2] == 1 ? "er" : "e") : "Pas de score"}</span><b>${+B.mr[2] ? esc(mjTxt(E.mg.g, B.mr[1])) + ", + " + pts(+B.mr[0]) : ""}</b></div>${lignesMini(B.top, M.nom)}<h2>Général : ${place} ${fleche(+B.mv)}</h2>${lignesRang(B.gen, 2, M.nom)}`);
       if (E.ph == "theme") return carte(`<div class="res c${+E.k % 4}"><b>Fin de la série ${+E.k + 1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><b>${+B.bs} sur ${+E.nq}, + ${pts(+B.gs)}</b></div><h2>${place} ${fleche(+B.mv)}</h2>${lignesRang(B.top, true, M.nom)}`);
       if (E.ph == "fin") return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p><h2>Classement final</h2>${lignesRang(B.top, false, M.nom)}`);
       if (B.z) return carte(`<div class="res" style="background:var(${B.ok ? "--c2" : "--ink"})"><span class="big">${B.ok ? "Bien joué" : gagne(B.gain)}</span>${B.ok ? `<b>+ ${pts(+B.g)}</b>` : ""}</div><h2>${place}</h2><p>${pts(+B.s)}</p>`);
@@ -15321,7 +15584,15 @@ var mqtt = (() => {
     let E = null, vue = "", fin = 0, vu = Date.now(), fini = false, sonOk = false, joue = "";
     app.innerHTML = '<section class="ph"><h1>Connexion à la salle…</h1><p id="att"></p></section>';
     veille();
-    const net = link(RELAIS[code2[0]]), ping = () => !fini && net.connected && net.publish(T + "/p/" + id, JSON.stringify({ k: "tv", son: sonOk }));
+    const AV = /* @__PURE__ */ new Map();
+    let cleT = null;
+    portrait = (n) => AV.get(E && E.av && E.av[n]) || "";
+    const net = link(RELAIS[code2[0]]), ping = () => !fini && net.connected && net.publish(T + "/p/" + id, JSON.stringify({ k: "tv", son: sonOk, ...cleT ? { pk: cleT.pub, av: [...AV.keys()] } : {} }));
+    paire().then((k) => {
+      cleT = k;
+      ping();
+    }).catch(() => {
+    });
     net.on("connect", () => net.subscribe([T + "/tv", T + "/u/" + id], { qos: 1 }, ping));
     auRetour(net, ping);
     net.on("message", (t, b) => {
@@ -15335,6 +15606,16 @@ var mqtt = (() => {
         return;
       }
       if (m.k == "offre") return recevoir(m);
+      if (m.k == "av" && cleT && E && E.hk) {
+        commune(cleT, E.hk).then((c) => desceller(c, m.d)).then((d) => {
+          if (photoOk(d)) {
+            AV.set(m.v, d);
+            repeindreAv();
+          }
+        }).catch(() => {
+        });
+        return;
+      }
       if (!m.ph) return;
       if (m.ph == "question" || m.ph == "mj") {
         const f = Date.now() + (+m.reste || 0);
@@ -15342,6 +15623,7 @@ var mqtt = (() => {
       }
       E = m;
       dessin();
+      repeindreAv();
     });
     setInterval(() => {
       ping();
@@ -15359,7 +15641,7 @@ var mqtt = (() => {
       if (sonOk && E.br !== false) ticTac2("t" + E.ph + E.i, s, !!E.snd);
     }, 100);
     const L = (x) => Array.isArray(x) ? x : [];
-    const top = (n) => `<ol class="rank">${L(E.top).slice(0, n).map((j) => `<li><span>${+j[2]}</span><span class="n">${esc(j[0])}</span><span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
+    const top = (n) => `<ol class="rank">${L(E.top).slice(0, n).map((j) => `<li><span>${+j[2]}</span><span class="n">${av(j[0])}${esc(j[0])}</span><span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
     const rep = () => `<div class="ans">${L(E.o).slice(0, 4).map((o, k) => `<div class="a c${k} ${E.ph == "reponse" ? k === E.b ? "ok" : "no" : ""}">${FORMES[k]}<span>${esc(o)}</span>${E.ph == "reponse" ? `<b>${+L(E.v)[k] || 0}</b>` : ""}</div>`).join("")}</div>`;
     const ou = () => `Série ${+E.k + 1}, ${esc(E.nom)} : question ${+E.i % +E.nq + 1} sur ${+E.nq}`;
     const clips = /* @__PURE__ */ new Map();
@@ -15426,6 +15708,7 @@ var mqtt = (() => {
     }
     const bande = () => {
       let b = $(".muet");
+      document.body.classList.toggle("sourd", !sonOk);
       if (sonOk) {
         b == null ? void 0 : b.remove();
         const x = $("#as");
@@ -15472,7 +15755,7 @@ var mqtt = (() => {
       if (E.ph == "salon") {
         app.innerHTML = `<section class="tl"><div class="qr">${qrSvg(adr() + "#" + code2)}<p>${esc(adr() + "#" + code2)}</p></div><div><h1>${esc(E.titre)}</h1><p>Scannez le QR code avec votre téléphone, puis choisissez un pseudo.</p>
         <ol class="prog">${L(E.series).map((x, i) => `<li class="c${i % 4}">${i + 1}. ${esc(x[0])}</li>`).join("")}</ol>
-        <h2>${+E.nb ? pl(+E.nb, "joueur") + " dans la salle" : "En attente des joueurs…"}</h2><div class="noms">${L(E.noms).slice(-24).map((n) => `<span>${esc(n)}</span>`).join("")}</div>
+        <h2>${+E.nb ? pl(+E.nb, "joueur") + " dans la salle" : "En attente des joueurs…"}</h2><div class="noms">${L(E.noms).slice(-24).map((n) => `<span>${av(n)}${esc(n)}</span>`).join("")}</div>
         <div class="row"><button id="as" ${sonOk ? "disabled" : ""}>${sonOk ? "Son activé" : "Activer le son"}</button><button id="pe">Plein écran</button></div></div></section>`;
         if (!sonOk) $("#as").focus();
         $("#pe").onclick = () => {
@@ -15486,31 +15769,31 @@ var mqtt = (() => {
         app.innerHTML = `<section class="ts c${+E.k % 4}"><b>${esc(E.nom)}, titre ${+E.i % +E.nq + 1} sur ${+E.nq}</b><h1>Tendez l’oreille</h1></section>`;
       } else if (E.ph == "question") {
         app.innerHTML = `<div class="row"><b>${ou()}</b><b class="sp" id="nr">${E.z ? L(E.out).length ? "Éliminés : " + L(E.out).map(esc).join(", ") : "" : `${+E.rep} / ${+E.nb} réponses`}</b></div>
-        <section class="tq"><div>${E.snd ? `<div class="eq" aria-hidden="true">${"<i></i>".repeat(9)}</div>` : ""}<h1>${esc(E.t)}</h1></div><div id="ch" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle id="chc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="chn"></span></div></section>${E.z ? `<div class="tb ${E.bz ? "c2" : ""}">${E.bz ? esc(E.bz) + " a buzzé !" : "Buzzez sur votre téléphone"}</div>` : rep()}`;
+        <section class="tq"><div>${E.snd ? `<div class="eq" aria-hidden="true">${"<i></i>".repeat(9)}</div>` : ""}<h1>${esc(E.t)}</h1></div><div id="ch" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle id="chc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="chn"></span></div></section>${E.z ? `<div class="tb ${E.bz ? "c2" : ""}">${E.bz ? av(E.bz) + esc(E.bz) + " a buzzé !" : "Buzzez sur votre téléphone"}</div>` : rep()}`;
       } else if (E.ph == "reponse") {
         app.innerHTML = `<b>${ou()}</b>${E.z ? `<div class="tb ${E.gain ? "c2" : ""}">${gagne(E.gain)}</div>` : `<h1 class="tr">${esc(E.t)}</h1>${rep()}`}${top(5)}`;
       } else if (E.ph == "mjr" && E.mg) {
-        app.innerHTML = `<section class="ts c3"><b>Mini-jeu</b><h1>${MINI[E.mg.g].nom}</h1><b>${MINI[E.mg.g].r}</b></section>`;
+        app.innerHTML = `<section class="ts c3"><b>Mini-jeu</b><h1>${MINI[E.mg.g].nom}</h1><b>${MINI[E.mg.g].r}</b><b>1 000 points pour le premier, 200 pour le dernier</b></section>`;
       } else if (E.ph == "mj" && E.mg) {
         app.innerHTML = `<b>Mini-jeu : ${MINI[E.mg.g].nom}</b><section class="tq"><div><h1>Jouez sur votre téléphone</h1><p style="margin-top:3vh">${MINI[E.mg.g].r}</p><h2 id="nm" style="margin-top:4vh">${+E.mn} sur ${+E.nb} ont fini</h2></div><div id="ch" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle id="chc" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="chn"></span></div></section>`;
       } else if (E.ph == "mjb" && E.mg) {
-        app.innerHTML = `<h1>${MINI[E.mg.g].nom}</h1><div class="bilan">${lignesMini(L(E.mr).slice(0, 8))}</div>`;
+        app.innerHTML = `<div class="duo"><div><h2>${MINI[E.mg.g].nom}</h2>${lignesMini(L(E.mr).slice(0, 7))}</div><div><h2>Classement général</h2>${lignesRang(L(E.gen).slice(0, 7), 2)}</div></div>`;
       } else if (E.ph == "theme") {
         app.innerHTML = `<div class="row"><b>Fin de la série ${+E.k + 1} sur ${+E.ns}</b></div><h1>${esc(E.nom)}</h1><div class="bilan">${lignesRang(L(E.top).slice(0, 8), true)}</div>`;
       } else if (E.ph == "fin") {
         const p = L(E.top).filter((j) => j[2] == 1).map((j) => j[0]);
         app.innerHTML = `<h1>${p.length > 1 ? "Égalité : " : "Victoire de "}${esc(p.join(", "))}</h1><section class="pod">${[1, 0, 2].map((i) => {
           const j = L(E.top)[i];
-          return j ? `<div class="p${i}"><b class="n">${esc(j[0])}</b><span>${pts(+j[1])}</span><i class="big c${i}">${+j[2]}</i></div>` : "<div></div>";
+          return j ? `<div class="p${i}">${av(j[0])}<b class="n">${esc(j[0])}</b><span>${pts(+j[1])}</span><i class="big c${i}">${+j[2]}</i></div>` : "<div></div>";
         }).join("")}</section>${L(E.top).length > 3 ? `<div class="reste">${lignesRang(L(E.top).slice(3, 9))}</div>` : ""}`;
       }
     }
   };
-  var melodie = melodie2, bruit = bruit2, ticTac = ticTac2, mini = mini2, memeTitre = memeTitre2, etiquetteDe = etiquetteDe2, animateur = animateur2, joueur = joueur2, ecranTele = ecranTele2;
+  var melodie = melodie2, bruit = bruit2, ticTac = ticTac2, brancherPhoto = brancherPhoto2, mini = mini2, memeTitre = memeTitre2, etiquetteDe = etiquetteDe2, animateur = animateur2, joueur = joueur2, ecranTele = ecranTele2;
   const RELAIS = { A: "wss://broker.emqx.io:8084/mqtt", B: "wss://broker.hivemq.com:8884/mqtt" };
   const NS = 5, NQ = 10;
   const NIV = { F: "Facile", M: "Moyen", D: "Difficile" }, BESOIN = { F: [10, 0], M: [5, 5], D: [0, 10] };
-  const EXEMPLE = { lot: 1, titre: "Le grand quiz", duree: 20, niv: "M", parties: [], choix: ["t0", "t1", "t2", "t3", "t4"].map((t) => ({ t, n: "M" })), themes: [
+  const EXEMPLE = { lot: 2, titre: "Le grand quiz", duree: 20, niv: "M", parties: [], choix: ["t0", "t1", "t2", "t3", "t4"].map((t) => ({ t, n: "M" })), themes: [
     { "id": "t0", "nom": "Culture générale", "q": [
       { "t": "Quelle est la plus grande planète du système solaire ?", "o": ["Jupiter", "Neptune", "Saturne", "Uranus"], "b": 0, "d": 0 },
       { "t": "Combien de touches compte un piano classique ?", "o": ["76", "82", "88", "96"], "b": 2, "d": 0 },
@@ -16440,7 +16723,7 @@ var mqtt = (() => {
       { "t": "De quelle plante George de Mestral s’est-il inspiré pour le Velcro ?", "o": ["L’ortie", "Le chardon bleu", "Le lierre", "La bardane"], "b": 3, "d": 1 },
       { "t": "Qui a affirmé que la Terre tourne autour du Soleil dans un livre de 1543 ?", "o": ["Nicolas Copernic", "Galilée", "Tycho Brahe", "Johannes Kepler"], "b": 0, "d": 1 }
     ] },
-    { "id": "t35", "nom": "Blind test rock", "sp": 1, "q": [
+    { "id": "t35", "nom": "Blind test rock", "sp": 1, "pl": "https://open.spotify.com/playlist/6PuSJ7Z4l7vykkRnQxkSAh", "q": [
       { "t": "Quel est ce titre ?", "o": ["In the End, Linkin Park", "Stairway to Heaven, Led Zeppelin", "The Final Countdown, Europe", "We Will Rock You, Queen"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2ELSVi4kwWOXgxiIC592tJ" },
       { "t": "Quel est ce titre ?", "o": ["Highway to Hell, AC/DC", "Californication, Red Hot Chili Peppers", "We Will Rock You, Queen", "In the End, Linkin Park"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2zYzyRzz6pRmhPzyfMEC8s" },
       { "t": "Quel est ce titre ?", "o": ["Seven Nation Army, The White Stripes", "Highway to Hell, AC/DC", "Californication, Red Hot Chili Peppers", "We Will Rock You, Queen"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3dPQuX8Gs42Y7b454ybpMR" },
@@ -16462,7 +16745,7 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Song 2, Blur", "Blitzkrieg Bop, Ramones", "Heroes, David Bowie", "Chop Suey!, System of a Down"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0WkxEasbtL1Z6KKxerPDtG" },
       { "t": "Quel est ce titre ?", "o": ["Killing in the Name, Rage Against the Machine", "Back in Black, AC/DC", "Paranoid, Black Sabbath", "Heroes, David Bowie"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/59WN2psjkt1tyaxjspN8fp" }
     ] },
-    { "id": "t36", "nom": "Blind test disco et funk", "sp": 1, "q": [
+    { "id": "t36", "nom": "Blind test disco et funk", "sp": 1, "pl": "https://open.spotify.com/playlist/4ZXngB141yaYHXFfJNI6XN", "q": [
       { "t": "Quel est ce titre ?", "o": ["It’s Raining Men, The Weather Girls", "Don’t Stop ’Til You Get Enough, Michael Jackson", "We Are Family, Sister Sledge", "September, Earth, Wind & Fire"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2grjqo0Frpf2okIBiifQKs" },
       { "t": "Quel est ce titre ?", "o": ["Blame It on the Boogie, The Jacksons", "Daddy Cool, Boney M.", "Le Freak, Chic", "Boogie Wonderland, Earth, Wind & Fire"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/4qL9VYPB4XwJKAOq4xn2Mh" },
       { "t": "Quel est ce titre ?", "o": ["Daddy Cool, Boney M.", "Boogie Wonderland, Earth, Wind & Fire", "Born to Be Alive, Patrick Hernandez", "September, Earth, Wind & Fire"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3WMbD1OyfKuwWDWMNbPQ4g" },
@@ -16484,7 +16767,7 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Ain’t No Stoppin’ Us Now, McFadden & Whitehead", "Play That Funky Music, Wild Cherry", "Got to Be Real, Cheryl Lynn", "Can You Feel It, The Jacksons"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0RAiBUgOC5pgFUHsldtix3" },
       { "t": "Quel est ce titre ?", "o": ["Can You Feel It, The Jacksons", "Shame, Evelyn « Champagne » King", "Ain’t No Stoppin’ Us Now, McFadden & Whitehead", "Play That Funky Music, Wild Cherry"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2lKRE5CbFx6J4w1ZGsfqVp" }
     ] },
-    { "id": "t37", "nom": "Blind test électro et dance", "sp": 1, "q": [
+    { "id": "t37", "nom": "Blind test électro et dance", "sp": 1, "pl": "https://open.spotify.com/playlist/1cPAAmRjMijHysh31Ioqkb", "q": [
       { "t": "Quel est ce titre ?", "o": ["Around the World, Daft Punk", "Barbra Streisand, Duck Sauce", "One More Time, Daft Punk", "Memories, David Guetta et Kid Cudi"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV" },
       { "t": "Quel est ce titre ?", "o": ["Titanium, David Guetta et Sia", "Sandstorm, Darude", "Satisfaction, Benny Benassi", "Infinity 2008, Guru Josh Project"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0TDLuuLlV54CkRRUOahJb4" },
       { "t": "Quel est ce titre ?", "o": ["Infinity 2008, Guru Josh Project", "D.A.N.C.E., Justice", "Satisfaction, Benny Benassi", "Animals, Martin Garrix"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2mRNUz2RbAFf0AkPeQWelt" },
@@ -16506,7 +16789,7 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Breathe, The Prodigy", "Another Chance, Roger Sanchez", "Call on Me, Eric Prydz", "The Rockafeller Skank, Fatboy Slim"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1As4KC3YYpu89aBt7EqL2m" },
       { "t": "Quel est ce titre ?", "o": ["Show Me Love, Robin S", "Midnight City, M83", "Sunchyme, Dario G", "Flat Beat, Mr. Oizo"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/41AYCzvMGOdYusD7tXriDI" }
     ] },
-    { "id": "t38", "nom": "Blind test variété française", "sp": 1, "q": [
+    { "id": "t38", "nom": "Blind test variété française", "sp": 1, "pl": "https://open.spotify.com/playlist/4hDfpIf8GVubAbSVfpjG3x", "q": [
       { "t": "Quel est ce titre ?", "o": ["On s’attache, Christophe Maé", "Pour que tu m’aimes encore, Céline Dion", "L’Été indien, Joe Dassin", "Je l’aime à mourir, Francis Cabrel"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2XK2R8ElT2woHH2tfn6PgJ" },
       { "t": "Quel est ce titre ?", "o": ["Pour que tu m’aimes encore, Céline Dion", "L’Été indien, Joe Dassin", "Dernière danse, Kyo", "Je marche seul, Jean-Jacques Goldman"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2hwHPUMNlR8WfCGOwBYco0" },
       { "t": "Quel est ce titre ?", "o": ["Envole-moi, Jean-Jacques Goldman", "Ella, elle l’a, France Gall", "Siffler sur la colline, Joe Dassin", "Je l’aime à mourir, Francis Cabrel"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3XM3TD08DSAzl84yasWP1x" },
@@ -16528,7 +16811,7 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Hey Oh, Tragédie", "Ça c’est vraiment toi, Téléphone", "Évidemment, France Gall", "Caravane, Raphael"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4hKWdHxEbNU0XF6JlQmPa0" },
       { "t": "Quel est ce titre ?", "o": ["Cosmo, Soprano", "Évidemment, France Gall", "La Corrida, Francis Cabrel", "Hey Oh, Tragédie"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3XX50UIL2zVfEHtdwfYwUV" }
     ] },
-    { "id": "t39", "nom": "Blind test tubes internationaux", "sp": 1, "q": [
+    { "id": "t39", "nom": "Blind test tubes internationaux", "sp": 1, "pl": "https://open.spotify.com/playlist/2yEcjkWteVZAHxRBisGUkw", "q": [
       { "t": "Quel est ce titre ?", "o": ["Careless Whisper, George Michael", "Mambo No. 5, Lou Bega", "Waka Waka, Shakira", "Cheap Thrills, Sia"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5WDLRQ3VCdVrKw0njWe5E5" },
       { "t": "Quel est ce titre ?", "o": ["Can’t Get You Out of My Head, Kylie Minogue", "Locked Out of Heaven, Bruno Mars", "I Will Always Love You, Whitney Houston", "Genie in a Bottle, Christina Aguilera"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/11mwFrKvLXCbcVGNxffGyP" },
       { "t": "Quel est ce titre ?", "o": ["Careless Whisper, George Michael", "Mambo No. 5, Lou Bega", "Hey Ya!, Outkast", "Waka Waka, Shakira"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2PpruBYCo4H7WOBJ7Q2EwM" },
@@ -16570,8 +16853,8 @@ var mqtt = (() => {
   const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => ABC[x % ABC.length]).join("");
   const FORMES = ['<path d="M12 2 23 21H1z"/>', '<path d="M12 1 23 12 12 23 1 12z"/>', '<circle cx="12" cy="12" r="10.5"/>', '<path d="M2 2h20v20H2z"/>'].map((p) => `<svg class="s" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
   const fleche = (m) => m > 0 ? `<em class="up">▲ ${+m}</em>` : m < 0 ? `<em class="dn">▼ ${-m}</em>` : "";
-  const lignesRang = (t, serie, moi) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi !== void 0 && j[0] === moi ? "moi" : ""}"><span>${+j[2]}</span><span class="n">${esc(j[0])} ${serie ? fleche(+j[4]) : ""}</span>${serie ? `<small>+ ${pts(+j[3])}</small>` : ""}<span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
-  const lignesMini = (t, moi) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi !== void 0 && j[0] === moi ? "moi" : ""}"><span>${+j[3] || "–"}</span><span class="n">${esc(j[0])}</span><small>${esc(j[1])}</small><span>+ ${pts(+j[2])}</span></li>`).join("")}</ol>`;
+  const lignesRang = (t, serie, moi2) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi2 !== void 0 && j[0] === moi2 ? "moi" : ""}"><span>${+j[2]}</span><span class="n">${av(j[0])}${esc(j[0])} ${serie ? fleche(+j[4]) : ""}</span>${serie && serie !== 2 ? `<small>+ ${pts(+j[3])}</small>` : ""}<span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
+  const lignesMini = (t, moi2) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi2 !== void 0 && j[0] === moi2 ? "moi" : ""}"><span>${+j[3] || "–"}</span><span class="n">${av(j[0])}${esc(j[0])}</span><small>${esc(j[1])}</small><span>+ ${pts(+j[2])}</span></li>`).join("")}</ol>`;
   const gagne = (g) => Array.isArray(g) ? `${esc(g[0])} marque ${pts(+g[1])}` : "Personne n’a trouvé";
   const TV = '<svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2zM4.5 6.5v8h15v-8zM7 19h10v2H7z" fill-rule="evenodd"/></svg>';
   const pts = (n) => n.toLocaleString("fr-FR") + (n > 1 ? " points" : " point");
@@ -16709,6 +16992,63 @@ var mqtt = (() => {
   };
   let ticVu = "";
   const base = (c) => "quizdirect/v1/" + c;
+  const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))), un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt());
+  const ecdh = { name: "ECDH", namedCurve: "P-256" };
+  const paire = async () => {
+    if (!window.crypto || !crypto.subtle) return null;
+    const k = await crypto.subtle.generateKey(ecdh, false, ["deriveKey"]);
+    return { priv: k.privateKey, pub: b64(await crypto.subtle.exportKey("raw", k.publicKey)) };
+  };
+  const commune = async (k, pub) => crypto.subtle.deriveKey({ name: "ECDH", public: await crypto.subtle.importKey("raw", un64(pub), ecdh, false, []) }, k.priv, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  const sceller = async (c, t) => {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), d = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, c, new TextEncoder().encode(t))), r = new Uint8Array(12 + d.length);
+    r.set(iv);
+    r.set(d, 12);
+    return b64(r);
+  };
+  const desceller = async (c, s) => {
+    const d = un64(s);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: d.slice(0, 12) }, c, d.slice(12)));
+  };
+  const photoOk = (d) => typeof d == "string" && d.length < 24e3 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]{40,}$/.test(d);
+  let portrait = () => "";
+  const teinte = (n) => [...String(n)].reduce((a, c) => a + c.codePointAt(), 0) % 4;
+  const avIn = (n) => {
+    const d = portrait(n);
+    return photoOk(d) ? ` style="background-image:url(${d})"></b>` : `>${esc([...String(n)][0] || "?")}</b>`;
+  };
+  const av = (n, c = "") => `<b class="av c${teinte(n)} ${c}" data-n="${esc(n)}" aria-hidden="true"${avIn(n)}`;
+  const repeindreAv = () => document.querySelectorAll(".av[data-n]").forEach((e) => {
+    const d = portrait(e.dataset.n);
+    if (photoOk(d)) {
+      if (e.dataset.v !== String(d.length) + d.slice(-12)) {
+        e.dataset.v = String(d.length) + d.slice(-12);
+        e.style.backgroundImage = `url(${d})`;
+        e.textContent = "";
+      }
+    } else if (e.style.backgroundImage) {
+      e.style.backgroundImage = "";
+      e.textContent = [...e.dataset.n][0] || "?";
+    }
+  });
+  const carre = (src) => new Promise((ok, ko) => {
+    const i = new Image();
+    i.onload = () => {
+      const t = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement("canvas");
+      c.width = c.height = 192;
+      c.getContext("2d").drawImage(i, (i.naturalWidth - t) / 2, (i.naturalHeight - t) / 2, t, t, 0, 0, 192, 192);
+      for (const q of [0.75, 0.5, 0.3]) {
+        const d = c.toDataURL("image/jpeg", q);
+        if (photoOk(d)) return ok(d);
+      }
+      ko();
+    };
+    i.onerror = ko;
+    i.src = src;
+  });
+  const moi = () => mem.get(LS, "qz_moi") || {};
+  const appPhoto = () => window.AppTele && typeof AppTele.photo == "function", photoPossible = () => !!(window.crypto && crypto.subtle) && (appPhoto() || !/QuizApp/.test(navigator.userAgent));
+  const boutonPhoto = () => photoPossible() ? `<div class="cph"><label><b class="av grand c1"></b><span></span><input type="file" accept="image/*" capture="user"></label><button type="button" class="cl">Retirer</button><p role="status"></p></div>` : "";
   const vrg = (n, d) => n.toFixed(d).replace(".", ",");
   const MINI = {
     marteau: { nom: "Marteau-piqueur", r: "Touchez le bouton le plus de fois possible en 8 secondes.", d: 8, u: (s) => pl(s, "touche") },
