@@ -525,6 +525,12 @@ label {
 .tvb .ser {
   margin: 4px 0 12px;
 }
+.suiv summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 32px;
+  line-height: 32px;
+}
 .tvb .ser li {
   flex-wrap: nowrap;
 }
@@ -13389,6 +13395,13 @@ var mqtt = (() => {
     const connus = quiz.recus || EXEMPLE.themes.slice(0, 15).map((t) => t.id);
     for (const t of EXEMPLE.themes) if (!connus.includes(t.id) && !quiz.themes.some((x) => x.id === t.id)) quiz.themes.push(structuredClone(t));
     quiz.recus = EXEMPLE.themes.map((t) => t.id);
+    if (!quiz.lot) {
+      for (const t of EXEMPLE.themes) {
+        const u = quiz.themes.find((x) => x.id === t.id);
+        if (u) u.q.push(...structuredClone(t.q.filter((q) => q.n && !u.q.some((x) => x.t === q.t))));
+      }
+      quiz.lot = 1;
+    }
     for (const t of EXEMPLE.themes) if (t.sp) {
       const u = quiz.themes.find((x) => x.id === t.id);
       if (u) {
@@ -13398,7 +13411,7 @@ var mqtt = (() => {
         }
       }
     }
-    let tele = 0, teleOk = false, teleSon = false, rejoue = 0, parti = -1, cache = false, S = mem.get(SS, "qz_partie3"), net = null, tick = 0;
+    let chgOuvert = false, tele = 0, teleOk = false, teleSon = false, rejoue = 0, parti = -1, cache = false, S = mem.get(SS, "qz_partie3"), net = null, tick = 0;
     const sauver = () => mem.set(LS, "qz_biblio", quiz);
     const garder = () => {
       mem.set(SS, "qz_partie3", S);
@@ -13440,6 +13453,12 @@ var mqtt = (() => {
         return t && { t, n };
       }).filter(Boolean);
     };
+    function recomposer(ch, d) {
+      const v = { ch: S.ch, series: S.series, pl: S.pl || [], niv: S.niv, qs: S.qs };
+      composer(ch.slice(d));
+      for (const c of ["ch", "series", "pl", "niv"]) S[c] = [...v[c].slice(0, d), ...S[c]];
+      S.qs = [...v.qs.slice(0, d * NQ), ...S.qs];
+    }
     function composer(ch) {
       S.ch = structuredClone(ch);
       S.series = ch.map((c) => theme(c.t).nom.trim() || "Sans titre");
@@ -14118,6 +14137,7 @@ var mqtt = (() => {
       dessiner();
     }
     function serie(k) {
+      chgOuvert = false;
       S.k = k;
       S.ph = "serie";
       garder();
@@ -14189,6 +14209,60 @@ var mqtt = (() => {
       if (e) e.textContent = nb(S.i) + " / " + actifs().length + " réponses";
     }
     const podium = (n) => `<ol class="rank">${classement().slice(0, n).map((j) => `<li><span>${rang(j.s)}</span><span class="n">${esc(j.p)}</span><span>${pts(j.s)}</span></li>`).join("")}</ol>`;
+    function choixSeries(d, apres = () => {
+    }) {
+      const err = (t) => {
+        const e = $("#oer");
+        if (e) e.textContent = t;
+      }, nom = (t) => {
+        var _a2;
+        return ((_a2 = theme(t)) == null ? void 0 : _a2.nom) || "Ce thème";
+      }, joue = (id) => S.ch.slice(0, d).some((c) => c.t === id);
+      const lignes = () => {
+        $("#ose").innerHTML = S.ch.map((c, i) => {
+          var _a2;
+          return i < d ? "" : `<li><b>${i + 1}</b><select id="ot${i}" data-i="${i}" data-q="t" aria-label="Thème de la série ${i + 1}">${quiz.themes.map((t) => `<option value="${esc(t.id)}" ${t.id === c.t ? "selected" : ""} ${joue(t.id) && t.id !== c.t ? "disabled" : ""}>${esc(t.nom || "Sans titre")}${joue(t.id) ? " (déjà joué)" : ""}</option>`).join("")}</select>${((_a2 = theme(c.t)) == null ? void 0 : _a2.buz) ? "<span>Au buzzer</span>" : `<select id="on${i}" data-i="${i}" data-q="n" aria-label="Niveau de la série ${i + 1}">${Object.entries(NIV).map(([k, v]) => `<option value="${k}" ${k === c.n ? "selected" : ""}>${v}</option>`).join("")}</select>`}</li>`;
+        }).join("");
+      };
+      const poser = (ch, m) => {
+        recomposer(ch, d);
+        garder();
+        diffuser();
+        lignes();
+        apres();
+        err(m || "");
+      };
+      lignes();
+      $("#ose").onchange = (e) => {
+        var _a2;
+        const { i, q } = e.target.dataset, v = e.target.value, ch = structuredClone(S.ch), id = e.target.id;
+        let m = "";
+        err("");
+        if (q == "n") ch[i].n = v;
+        else {
+          const j = ch.findIndex((c, k) => k >= d && k != i && c.t === v);
+          if (j >= 0) [ch[i], ch[j]] = [ch[j], ch[i]];
+          else ch[i].t = v;
+          if (!pret(theme(v), ch[i].n)) {
+            const n = ["F", "M", "D"].find((n2) => pret(theme(v), n2));
+            if (n) {
+              m = `« ${nom(v)} » n’existe qu’au niveau ${NIV[n].toLowerCase()}.`;
+              ch[i].n = n;
+            }
+          }
+        }
+        const faux = ch.slice(d).find((c) => !pret(theme(c.t), c.n));
+        if (faux) {
+          lignes();
+          err(`« ${nom(faux.t)} » n’a pas assez de questions pour ce niveau.`);
+        } else poser(ch, m);
+        (_a2 = $("#" + id)) == null ? void 0 : _a2.focus();
+      };
+      $("#autres").onclick = () => {
+        const r = S.ch.slice(d), n = tirer(r.map((c) => c.n), S.ch.map((c) => c.t), r.map((c) => musical(theme(c.t))));
+        if (n.length == r.length) poser([...S.ch.slice(0, d), ...n]);
+      };
+    }
     function options() {
       const A = mem.get(LS, "qz_chef") || {}, cj = $("#cj1"), nom = $("#cjn"), err = (t) => {
         $("#oer").textContent = t;
@@ -14217,47 +14291,7 @@ var mqtt = (() => {
         S.duree = +e.target.value;
         garder();
       };
-      const lignes = () => {
-        $("#ose").innerHTML = S.ch.map((c, i) => {
-          var _a2;
-          return `<li><b>${i + 1}</b><select id="ot${i}" data-i="${i}" data-q="t" aria-label="Thème de la série ${i + 1}">${quiz.themes.map((t) => `<option value="${esc(t.id)}" ${t.id === c.t ? "selected" : ""}>${esc(t.nom || "Sans titre")}</option>`).join("")}</select>${((_a2 = theme(c.t)) == null ? void 0 : _a2.buz) ? "<span>Au buzzer</span>" : `<select id="on${i}" data-i="${i}" data-q="n" aria-label="Niveau de la série ${i + 1}">${Object.entries(NIV).map(([k, v]) => `<option value="${k}" ${k === c.n ? "selected" : ""}>${v}</option>`).join("")}</select>`}</li>`;
-        }).join("");
-      };
-      const poser = (ch) => {
-        composer(ch);
-        garder();
-        diffuser();
-        lignes();
-      };
-      lignes();
-      $("#ose").onchange = (e) => {
-        var _a2;
-        const { i, q } = e.target.dataset, v = e.target.value, ch = structuredClone(S.ch), id = e.target.id;
-        err("");
-        if (q == "n") ch[i].n = v;
-        else {
-          const j = ch.findIndex((c, k) => k != i && c.t === v);
-          if (j >= 0) [ch[i], ch[j]] = [ch[j], ch[i]];
-          else ch[i].t = v;
-          if (!pret(theme(v), ch[i].n)) {
-            const n = ["F", "M", "D"].find((n2) => pret(theme(v), n2));
-            if (n) {
-              err(`« ${theme(v).nom} » n’existe qu’au niveau ${NIV[n].toLowerCase()}.`);
-              ch[i].n = n;
-            }
-          }
-        }
-        const faux = ch.find((c) => !pret(theme(c.t), c.n));
-        if (faux) {
-          err(`« ${theme(faux.t).nom} » n’a pas assez de questions pour ce niveau.`);
-          lignes();
-        } else poser(ch);
-        (_a2 = $("#" + id)) == null ? void 0 : _a2.focus();
-      };
-      $("#autres").onclick = () => {
-        err("");
-        poser(tirer(S.ch.map((c) => c.n), S.ch.map((c) => c.t), S.ch.map((c) => musical(theme(c.t)))));
-      };
+      choixSeries(0);
     }
     function dessiner() {
       var _a2, _b2, _c, _d, _e;
@@ -14298,7 +14332,15 @@ var mqtt = (() => {
       }
       if (S.ph == "serie") {
         app.innerHTML = `<div class="row"><b>Série ${S.k + 1} sur ${NS}</b><button class="go sp" id="go">Commencer la série</button></div>
-        <div class="intro c${S.k % 4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.J[CHEF] && !ouvert(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Vous ne jouez pas cette série : vous verriez les réponses.</p>' : ""}${S.qs[S.k * NQ].z || manuel(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>' + (S.qs[S.k * NQ].z || ((_b2 = S.pl) == null ? void 0 : _b2[S.k]) ? '<p style="margin-top:16px"><a class="spo" href="' + esc(((_c = S.pl) == null ? void 0 : _c[S.k]) || "https://open.spotify.com/") + '" target="_blank" rel="noopener">' + (((_d = S.pl) == null ? void 0 : _d[S.k]) ? "Ouvrir la playlist" : "Ouvrir Spotify") + "</a></p>" : "") : ""}</div>`;
+        <div class="intro c${S.k % 4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.J[CHEF] && !ouvert(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Vous ne jouez pas cette série : vous verriez les réponses.</p>' : ""}${S.qs[S.k * NQ].z || manuel(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>' + (S.qs[S.k * NQ].z || ((_b2 = S.pl) == null ? void 0 : _b2[S.k]) ? '<p style="margin-top:16px"><a class="spo" href="' + esc(((_c = S.pl) == null ? void 0 : _c[S.k]) || "https://open.spotify.com/") + '" target="_blank" rel="noopener">' + (((_d = S.pl) == null ? void 0 : _d[S.k]) ? "Ouvrir la playlist" : "Ouvrir Spotify") + "</a></p>" : "") : ""}</div>
+        <details class="tvb suiv" id="chg" ${chgOuvert ? "open" : ""}><summary>Changer le thème</summary><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></details>`;
+        $("#chg").ontoggle = (e) => {
+          if (e.target.isConnected) chgOuvert = e.target.open;
+        };
+        choixSeries(S.k, () => {
+          chgOuvert = true;
+          dessiner();
+        });
       }
       if (S.ph == "attente") {
         const t = aLancer(q);
@@ -14364,7 +14406,9 @@ var mqtt = (() => {
       if (S.ph == "theme") {
         const m = S.J[CHEF];
         app.innerHTML = `<div class="row"><b>Fin de la série ${S.k + 1} sur ${NS}</b><button class="go sp" id="go">${S.i + 1 < S.qs.length ? "Série suivante" : "Voir le podium"}</button></div>
+        ${S.k + 1 < NS ? `<div class="tvb suiv"><b>${S.k + 2 < NS ? "Prochaines séries" : "Dernière série"}</b><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></div>` : ""}
         <h1>${esc(S.series[S.k])}</h1>${m && ouvert(q) ? `<p><b>${pl(bons(m), "bonne")} ${bons(m) > 1 ? "réponses" : "réponse"} sur ${NQ} pour vous, + ${pts(gain(m))}</b></p>` : ""}<h2>Classement</h2>${lignesRang(tableau(300), true, m == null ? void 0 : m.p)}`;
+        if (S.k + 1 < NS) choixSeries(S.k + 1);
       }
       if (S.ph == "fin") {
         const p = classement().filter((j) => rang(j.s) == 1).map((j) => j.p);
@@ -14533,7 +14577,7 @@ var mqtt = (() => {
     function peindre() {
       var _a, _b;
       if (!E || !dans) return;
-      const v = [E.ph, E.i, E.k, E.bz, E.out, choix, confirme, B == null ? void 0 : B.i, B == null ? void 0 : B.ph].join();
+      const v = [E.ph, E.i, E.k, E.nom, E.niv, E.bz, E.out, choix, confirme, B == null ? void 0 : B.i, B == null ? void 0 : B.ph].join();
       if (v === vue) return;
       vue = v;
       if (E.ph == "salon") return carte(`<h1>C’est bon, ${esc(M.nom)} !</h1><p>Regardez l’écran, le quiz va bientôt commencer.</p>`);
@@ -14680,7 +14724,7 @@ var mqtt = (() => {
     };
     function dessin() {
       musique();
-      const v = [E.ph, E.i, E.k, E.bz, E.out, E.ph == "salon" ? JSON.stringify([E.series, E.noms, E.nb]) : ""].join();
+      const v = [E.ph, E.i, E.k, E.nom, E.niv, E.bz, E.out, E.ph == "salon" ? JSON.stringify([E.series, E.noms, E.nb]) : ""].join();
       if (E.ph == "question" && !E.z && $("#nr")) $("#nr").textContent = `${+E.rep} / ${+E.nb} réponses`;
       if (v === vue) return;
       vue = v;
@@ -14719,7 +14763,7 @@ var mqtt = (() => {
   const RELAIS = { A: "wss://broker.emqx.io:8084/mqtt", B: "wss://broker.hivemq.com:8884/mqtt" };
   const NS = 5, NQ = 10;
   const NIV = { F: "Facile", M: "Moyen", D: "Difficile" }, BESOIN = { F: [10, 0], M: [5, 5], D: [0, 10] };
-  const EXEMPLE = { titre: "Le grand quiz", duree: 20, niv: "M", parties: [], choix: ["t0", "t1", "t2", "t3", "t4"].map((t) => ({ t, n: "M" })), themes: [
+  const EXEMPLE = { lot: 1, titre: "Le grand quiz", duree: 20, niv: "M", parties: [], choix: ["t0", "t1", "t2", "t3", "t4"].map((t) => ({ t, n: "M" })), themes: [
     { "id": "t0", "nom": "Culture générale", "q": [
       { "t": "Quelle est la plus grande planète du système solaire ?", "o": ["Jupiter", "Neptune", "Saturne", "Uranus"], "b": 0, "d": 0 },
       { "t": "Combien de touches compte un piano classique ?", "o": ["76", "82", "88", "96"], "b": 2, "d": 0 },
@@ -14740,7 +14784,17 @@ var mqtt = (() => {
       { "t": "Que vaut la lettre D en chiffres romains ?", "o": ["50", "100", "500", "1000"], "b": 2, "d": 1 },
       { "t": "Quelle ville est surnommée la Sérénissime ?", "o": ["Venise", "Florence", "Gênes", "Vienne"], "b": 0, "d": 1 },
       { "t": "Combien d’étoiles y a-t-il sur le drapeau européen ?", "o": ["12", "15", "27", "28"], "b": 0, "d": 1 },
-      { "t": "De quoi a peur une personne coulrophobe ?", "o": ["Des orages", "Des clowns", "Des serpents", "Du vide"], "b": 1, "d": 1 }
+      { "t": "De quoi a peur une personne coulrophobe ?", "o": ["Des orages", "Des clowns", "Des serpents", "Du vide"], "b": 1, "d": 1 },
+      { "t": "Combien de jours compte une année bissextile ?", "o": ["364", "365", "366", "367"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle fleur est l’emblème des rois de France ?", "o": ["Le lys", "Le bleuet", "La tulipe", "La rose"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Combien de cartes y a-t-il dans un jeu de poker, sans les jokers ?", "o": ["32", "48", "52", "54"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle est la couleur obtenue en mélangeant du bleu et du jaune ?", "o": ["Le violet", "Le marron", "Le vert", "L’orange"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Combien y a-t-il de minutes dans deux heures ?", "o": ["100", "110", "120", "140"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Qui a sculpté « Le Penseur » ?", "o": ["Aristide Maillol", "Auguste Rodin", "Michel-Ange", "Camille Claudel"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quelle est la langue officielle du Brésil ?", "o": ["L’espagnol", "Le brésilien", "L’italien", "Le portugais"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Combien de côtés a un heptagone ?", "o": ["6", "7", "8", "9"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Que mesure un anémomètre ?", "o": ["La vitesse du vent", "L’humidité", "La température", "La pression"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel métier exerce un luthier ?", "o": ["Il souffle le verre", "Il fabrique des violons", "Il relie des livres", "Il répare des montres"], "b": 1, "d": 1, "n": 1 }
     ] },
     { "id": "t1", "nom": "Cinéma et séries", "q": [
       { "t": "Qui a réalisé « Titanic », sorti en 1997 ?", "o": ["Ridley Scott", "James Cameron", "Christopher Nolan", "Steven Spielberg"], "b": 1, "d": 0 },
@@ -14762,7 +14816,17 @@ var mqtt = (() => {
       { "t": "Quel mot prononce Kane en mourant dans « Citizen Kane » ?", "o": ["Susan", "Xanadu", "Liberty", "Rosebud"], "b": 3, "d": 1 },
       { "t": "En quelle année est sorti « Le Chanteur de jazz », pionnier du parlant ?", "o": ["1915", "1927", "1935", "1941"], "b": 1, "d": 1 },
       { "t": "Qui a réalisé « Les Quatre Cents Coups » ?", "o": ["François Truffaut", "Éric Rohmer", "Jean-Luc Godard", "Claude Chabrol"], "b": 0, "d": 1 },
-      { "t": "Comment s’appelle l’épée de Jon Snow dans « Game of Thrones » ?", "o": ["Aiguille", "Grand-Griffe", "Glace", "Féale"], "b": 1, "d": 1 }
+      { "t": "Comment s’appelle l’épée de Jon Snow dans « Game of Thrones » ?", "o": ["Aiguille", "Grand-Griffe", "Glace", "Féale"], "b": 1, "d": 1 },
+      { "t": "Comment s’appelle le sorcier à la cicatrice en forme d’éclair ?", "o": ["Merlin", "Frodon", "Gandalf", "Harry Potter"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel héros porte un costume de chauve-souris ?", "o": ["Batman", "Spider-Man", "Superman", "Iron Man"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Dans quel film un grand requin terrorise-t-il une station balnéaire ?", "o": ["Titanic", "Abyss", "Les Dents de la mer", "Le Grand Bleu"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Qui joue Forrest Gump ?", "o": ["Robin Williams", "Tom Hanks", "Brad Pitt", "Tom Cruise"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Dans quelle série trouve-t-on Ross, Rachel et Monica ?", "o": ["Friends", "The Big Bang Theory", "Seinfeld", "How I Met Your Mother"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Qui a réalisé « Inception » ?", "o": ["Steven Soderbergh", "Denis Villeneuve", "David Lynch", "Christopher Nolan"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Qui joue le Joker dans « The Dark Knight » ?", "o": ["Jack Nicholson", "Joaquin Phoenix", "Heath Ledger", "Jared Leto"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel film de Bong Joon-ho se passe à bord d’un train ?", "o": ["Okja", "Snowpiercer", "Mother", "The Host"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Qui a réalisé « Psychose » ?", "o": ["Billy Wilder", "Alfred Hitchcock", "Fritz Lang", "Orson Welles"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Comment s’appelle l’entreprise de papier dans la version américaine de « The Office » ?", "o": ["Dunder Mifflin", "Wernham Hogg", "Initech", "Vandelay"], "b": 0, "d": 1, "n": 1 }
     ] },
     { "id": "t2", "nom": "Musique", "q": [
       { "t": "De quel groupe Freddie Mercury était-il le chanteur ?", "o": ["Pink Floyd", "The Rolling Stones", "Genesis", "Queen"], "b": 3, "d": 0 },
@@ -14784,7 +14848,17 @@ var mqtt = (() => {
       { "t": "Avec quelle chanson ABBA a-t-il gagné l’Eurovision en 1974 ?", "o": ["Waterloo", "Fernando", "Mamma Mia", "Dancing Queen"], "b": 0, "d": 1 },
       { "t": "De quel pays vient la chanteuse Björk ?", "o": ["La Suède", "L’Islande", "La Norvège", "La Finlande"], "b": 1, "d": 1 },
       { "t": "De quel instrument jouait Miles Davis ?", "o": ["La contrebasse", "La batterie", "La trompette", "Le saxophone"], "b": 2, "d": 1 },
-      { "t": "Dans quelle ville Mozart est-il né ?", "o": ["Vienne", "Salzbourg", "Prague", "Munich"], "b": 1, "d": 1 }
+      { "t": "Dans quelle ville Mozart est-il né ?", "o": ["Vienne", "Salzbourg", "Prague", "Munich"], "b": 1, "d": 1 },
+      { "t": "Combien de lignes compte une portée musicale ?", "o": ["4", "5", "6", "7"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel instrument a des cordes, un archet et se tient sous le menton ?", "o": ["Le violon", "Le violoncelle", "La guitare", "La harpe"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quel chanteur est surnommé le Roi du rock ?", "o": ["Mick Jagger", "Johnny Hallyday", "Chuck Berry", "Elvis Presley"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quelle note vient après « sol » ?", "o": ["Si", "Fa", "La", "Mi"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quel groupe a chanté « Hey Jude » ?", "o": ["The Rolling Stones", "The Beatles", "The Who", "Queen"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Qui a composé « Le Sacre du printemps » ?", "o": ["Dmitri Chostakovitch", "Sergueï Prokofiev", "Claude Debussy", "Igor Stravinsky"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Quelle voix est la plus grave ?", "o": ["La basse", "Le contralto", "Le baryton", "Le ténor"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel guitariste a joué l’hymne américain à Woodstock ?", "o": ["Jimmy Page", "Jimi Hendrix", "Carlos Santana", "Eric Clapton"], "b": 1, "d": 1, "n": 1 },
+      { "t": "De quel pays vient le groupe ABBA ?", "o": ["Les Pays-Bas", "Le Danemark", "La Suède", "La Norvège"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Que signifie « piano » sur une partition ?", "o": ["Fort", "Rapidement", "Lentement", "Doucement"], "b": 3, "d": 1, "n": 1 }
     ] },
     { "id": "t3", "nom": "Sport", "q": [
       { "t": "Combien de joueurs par équipe sur le terrain au rugby à XV ?", "o": ["11", "13", "15", "18"], "b": 2, "d": 0 },
@@ -14806,7 +14880,17 @@ var mqtt = (() => {
       { "t": "À quelle hauteur se trouve un panier de basket ?", "o": ["2,85 m", "3,05 m", "3,20 m", "3,50 m"], "b": 1, "d": 1 },
       { "t": "Quelle est la dernière épreuve du décathlon masculin ?", "o": ["Le 400 m", "La perche", "Le javelot", "Le 1 500 m"], "b": 3, "d": 1 },
       { "t": "Quel est le temps du record du monde du 100 m d’Usain Bolt ?", "o": ["9,58 s", "9,63 s", "9,69 s", "9,72 s"], "b": 0, "d": 1 },
-      { "t": "Combien de buts Just Fontaine a-t-il marqués à la Coupe du monde 1958 ?", "o": ["9", "11", "13", "15"], "b": 2, "d": 1 }
+      { "t": "Combien de buts Just Fontaine a-t-il marqués à la Coupe du monde 1958 ?", "o": ["9", "11", "13", "15"], "b": 2, "d": 1 },
+      { "t": "Avec quoi joue-t-on au badminton ?", "o": ["Un palet", "Une balle", "Un ballon", "Un volant"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Combien de joueurs par équipe sur le terrain au basket ?", "o": ["4", "5", "6", "7"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Dans quel sport utilise-t-on un kimono et une ceinture ?", "o": ["La boxe", "Le judo", "Le golf", "L’escrime"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel tournoi de tennis se joue sur gazon à Londres ?", "o": ["Roland-Garros", "L’US Open", "Wimbledon", "L’Open d’Australie"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Dans quel sport marque-t-on un essai ?", "o": ["Le rugby", "Le handball", "Le hockey", "Le football"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quelles sont les trois armes de l’escrime ?", "o": ["Sabre, rapière, dague", "Fleuret, épée, sabre", "Fleuret, lance, épée", "Épée, dague, sabre"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel nageur a gagné 23 médailles d’or olympiques ?", "o": ["Mark Spitz", "Ryan Lochte", "Ian Thorpe", "Michael Phelps"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Combien de sets faut-il gagner en Grand Chelem chez les hommes ?", "o": ["2", "3", "4", "5"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Dans quel pays le sumo est-il un sport traditionnel ?", "o": ["Le Japon", "La Chine", "La Corée", "La Mongolie"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quelle course cycliste est surnommée l’Enfer du Nord ?", "o": ["Le Tour des Flandres", "Milan-San Remo", "Paris-Roubaix", "Liège-Bastogne-Liège"], "b": 2, "d": 1, "n": 1 }
     ] },
     { "id": "t4", "nom": "Géographie", "q": [
       { "t": "Quel est le plus grand pays du monde par sa superficie ?", "o": ["La Chine", "Les États-Unis", "La Russie", "Le Canada"], "b": 2, "d": 0 },
@@ -14828,7 +14912,17 @@ var mqtt = (() => {
       { "t": "Quel est le plus petit pays du monde ?", "o": ["Saint-Marin", "Monaco", "Nauru", "Le Vatican"], "b": 3, "d": 1 },
       { "t": "Quel pays compte le plus d’îles ?", "o": ["La Suède", "La Grèce", "L’Indonésie", "Les Philippines"], "b": 0, "d": 1 },
       { "t": "Quel est le point culminant de l’Afrique ?", "o": ["Le mont Kenya", "Le mont Cameroun", "Le Kilimandjaro", "Le Toubkal"], "b": 2, "d": 1 },
-      { "t": "Quel fleuve traverse Bagdad ?", "o": ["Le Tigre", "Le Jourdain", "L’Euphrate", "Le Nil"], "b": 0, "d": 1 }
+      { "t": "Quel fleuve traverse Bagdad ?", "o": ["Le Tigre", "Le Jourdain", "L’Euphrate", "Le Nil"], "b": 0, "d": 1 },
+      { "t": "Quel est le plus long fleuve de France ?", "o": ["La Loire", "Le Rhône", "La Garonne", "La Seine"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quelle île française est surnommée l’Île de Beauté ?", "o": ["Belle-Île", "La Réunion", "Porquerolles", "La Corse"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Dans quel pays se trouve Venise ?", "o": ["L’Espagne", "L’Italie", "La Grèce", "La Croatie"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Sur quel continent se trouve l’Égypte ?", "o": ["L’Europe", "L’Asie", "L’Afrique", "L’Océanie"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle chaîne de montagnes sépare la France de l’Espagne ?", "o": ["Les Vosges", "Les Alpes", "Le Jura", "Les Pyrénées"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel est le plus grand désert chaud du monde ?", "o": ["Le Gobi", "Le Sahara", "Le Kalahari", "L’Atacama"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quelle mer borde la Roumanie et la Bulgarie ?", "o": ["La mer Noire", "La mer Caspienne", "La mer Égée", "La mer Baltique"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel est le plus haut sommet d’Europe occidentale ?", "o": ["L’aiguille du Midi", "Le mont Rose", "Le mont Blanc", "Le Cervin"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quelle ville est à cheval sur deux continents ?", "o": ["Athènes", "Moscou", "Istanbul", "Le Caire"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel canal relie la Méditerranée à la mer Rouge ?", "o": ["Le canal de Corinthe", "Le canal de Panama", "Le canal de Kiel", "Le canal de Suez"], "b": 3, "d": 1, "n": 1 }
     ] },
     { "id": "t5", "nom": "Histoire", "q": [
       { "t": "En quelle année a eu lieu la prise de la Bastille ?", "o": ["1715", "1789", "1804", "1848"], "b": 1, "d": 0 },
@@ -14850,7 +14944,17 @@ var mqtt = (() => {
       { "t": "En quelle année Charlemagne a-t-il été couronné empereur ?", "o": ["732", "800", "843", "987"], "b": 1, "d": 1 },
       { "t": "Quel traité de 1919 a été signé avec l’Allemagne ?", "o": ["Neuilly", "Sèvres", "Versailles", "Trianon"], "b": 2, "d": 1 },
       { "t": "Qui a franchi le Rubicon en 49 av. J.-C. ?", "o": ["Auguste", "Jules César", "Hannibal", "Pompée"], "b": 1, "d": 1 },
-      { "t": "Quel pays a accordé le droit de vote aux femmes dès 1893 ?", "o": ["La Finlande", "Le Royaume-Uni", "Les États-Unis", "La Nouvelle-Zélande"], "b": 3, "d": 1 }
+      { "t": "Quel pays a accordé le droit de vote aux femmes dès 1893 ?", "o": ["La Finlande", "Le Royaume-Uni", "Les États-Unis", "La Nouvelle-Zélande"], "b": 3, "d": 1 },
+      { "t": "Qui était la reine de France guillotinée en 1793 ?", "o": ["Marie de Médicis", "Catherine de Médicis", "Marie-Antoinette", "Joséphine"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle héroïne a délivré Orléans en 1429 ?", "o": ["Aliénor d’Aquitaine", "Jeanne d’Arc", "Olympe de Gouges", "Charlotte Corday"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel peuple a construit les pyramides de Gizeh ?", "o": ["Les Égyptiens", "Les Grecs", "Les Romains", "Les Mayas"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Qui a lancé l’appel du 18 juin 1940 ?", "o": ["Winston Churchill", "Jean Moulin", "Philippe Pétain", "Charles de Gaulle"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel jour débarquent les Alliés en Normandie en 1944 ?", "o": ["Le 6 juin", "Le 14 juillet", "Le 8 mai", "Le 11 novembre"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Où Napoléon a-t-il été vaincu en 1815 ?", "o": ["À Iéna", "À Austerlitz", "À Waterloo", "À Wagram"], "b": 2, "d": 1, "n": 1 },
+      { "t": "En quelle année l’esclavage a-t-il été aboli définitivement en France ?", "o": ["1789", "1815", "1848", "1905"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel roi a été assassiné par Ravaillac ?", "o": ["Louis XVI", "Henri IV", "François Ier", "Henri III"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quelle reine d’Égypte fut l’alliée de Marc Antoine ?", "o": ["Néfertiti", "Néfertari", "Hatchepsout", "Cléopâtre VII"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Combien de temps a duré la guerre de Cent Ans ?", "o": ["87 ans", "99 ans", "100 ans", "116 ans"], "b": 3, "d": 1, "n": 1 }
     ] },
     { "id": "t6", "nom": "Sciences et nature", "q": [
       { "t": "Quelle est la formule chimique de l’eau ?", "o": ["O₂", "H₂O", "NaCl", "CO₂"], "b": 1, "d": 0 },
@@ -14872,7 +14976,17 @@ var mqtt = (() => {
       { "t": "Quel est le minéral le plus dur sur l’échelle de Mohs ?", "o": ["Le diamant", "Le quartz", "Le corindon", "La topaze"], "b": 0, "d": 1 },
       { "t": "Quel est le numéro atomique du carbone ?", "o": ["4", "6", "8", "12"], "b": 1, "d": 1 },
       { "t": "Qui a découvert la pénicilline en 1928 ?", "o": ["Robert Koch", "Edward Jenner", "Alexander Fleming", "Louis Pasteur"], "b": 2, "d": 1 },
-      { "t": "Quelle est la plus grande lune du système solaire ?", "o": ["Triton", "Titan", "Callisto", "Ganymède"], "b": 3, "d": 1 }
+      { "t": "Quelle est la plus grande lune du système solaire ?", "o": ["Triton", "Titan", "Callisto", "Ganymède"], "b": 3, "d": 1 },
+      { "t": "À quelle température l’eau bout-elle au niveau de la mer ?", "o": ["80 °C", "90 °C", "100 °C", "120 °C"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Que produisent les abeilles ?", "o": ["De la résine", "Du miel", "Du lait", "De la soie"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Comment appelle-t-on un animal qui mange de la viande ?", "o": ["Un carnivore", "Un herbivore", "Un ruminant", "Un omnivore"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Que deviennent les têtards ?", "o": ["Des lézards", "Des escargots", "Des grenouilles", "Des poissons"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quel est l’état de la glace ?", "o": ["Liquide", "Plasma", "Gazeux", "Solide"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel scientifique a énoncé le principe de la poussée dans un liquide ?", "o": ["Thalès", "Archimède", "Euclide", "Pythagore"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel est le métal le plus abondant dans la croûte terrestre ?", "o": ["Le cuivre", "L’or", "Le fer", "L’aluminium"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Comment appelle-t-on l’étude des champignons ?", "o": ["La mycologie", "L’entomologie", "La géologie", "L’ornithologie"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel gaz les plantes absorbent-elles pour la photosynthèse ?", "o": ["L’azote", "L’oxygène", "Le dioxyde de carbone", "L’hydrogène"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quelle échelle mesure l’acidité ?", "o": ["Les hertz", "Les décibels", "Le pH", "Les lux"], "b": 2, "d": 1, "n": 1 }
     ] },
     { "id": "t7", "nom": "Jeux vidéo", "q": [
       { "t": "Quel est le métier le plus connu de Mario ?", "o": ["Facteur", "Pompier", "Plombier", "Cuisinier"], "b": 2, "d": 0 },
@@ -14894,7 +15008,17 @@ var mqtt = (() => {
       { "t": "Quel Pokémon porte le numéro 1 du Pokédex national ?", "o": ["Pikachu", "Salamèche", "Mew", "Bulbizarre"], "b": 3, "d": 1 },
       { "t": "Quel studio développe « Warframe » ?", "o": ["Respawn", "Bungie", "Digital Extremes", "Grinding Gear Games"], "b": 2, "d": 1 },
       { "t": "Comment s’appelle le héros de « Halo » ?", "o": ["Marcus Fenix", "Master Chief", "Commandant Shepard", "Samus Aran"], "b": 1, "d": 1 },
-      { "t": "Quel studio a développé « Dark Souls » ?", "o": ["Team Ninja", "Capcom", "PlatinumGames", "FromSoftware"], "b": 3, "d": 1 }
+      { "t": "Quel studio a développé « Dark Souls » ?", "o": ["Team Ninja", "Capcom", "PlatinumGames", "FromSoftware"], "b": 3, "d": 1 },
+      { "t": "Comment s’appelle le frère de Mario ?", "o": ["Toad", "Wario", "Luigi", "Yoshi"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Dans quel jeu creuse-t-on et construit-on avec des blocs cubiques ?", "o": ["FIFA", "Minecraft", "Les Sims", "Tetris"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quelle créature jaune Sacha a-t-il comme compagnon ?", "o": ["Pikachu", "Salamèche", "Miaouss", "Évoli"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quelle entreprise fabrique la Xbox ?", "o": ["Sony", "Sega", "Nintendo", "Microsoft"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel jeu de course réunit Mario et ses amis ?", "o": ["Gran Turismo", "Mario Party", "Mario Kart", "Need for Speed"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle est l’héroïne de « Tomb Raider » ?", "o": ["Jill Valentine", "Lara Croft", "Ellie", "Bayonetta"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel studio a développé « Half-Life » ?", "o": ["Valve", "id Software", "Epic Games", "Bungie"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Dans quelle ville sous-marine se déroule « BioShock » ?", "o": ["Midgar", "City 17", "Columbia", "Rapture"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Qui est le héros de « Metal Gear Solid » ?", "o": ["Sam Fisher", "Agent 47", "Leon Kennedy", "Solid Snake"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Quel jeu indépendant met en scène Madeline qui gravit une montagne ?", "o": ["Celeste", "Undertale", "Cuphead", "Hollow Knight"], "b": 0, "d": 1, "n": 1 }
     ] },
     { "id": "t8", "nom": "Cuisine", "q": [
       { "t": "Quel est l’ingrédient principal du guacamole ?", "o": ["La courgette", "Le concombre", "L’avocat", "Le petit pois"], "b": 2, "d": 0 },
@@ -14916,7 +15040,17 @@ var mqtt = (() => {
       { "t": "De quelle ville la pizza margherita est-elle originaire ?", "o": ["Naples", "Palerme", "Milan", "Rome"], "b": 0, "d": 1 },
       { "t": "Quel fromage à griller vient de Chypre ?", "o": ["Le manchego", "Le halloumi", "La feta", "La burrata"], "b": 1, "d": 1 },
       { "t": "Quel alcool entre dans la recette du mojito ?", "o": ["La tequila", "Le gin", "Le rhum", "La vodka"], "b": 2, "d": 1 },
-      { "t": "De quel type de plante vient la vanille ?", "o": ["Une orchidée", "Une fougère", "Un palmier", "Un cactus"], "b": 0, "d": 1 }
+      { "t": "De quel type de plante vient la vanille ?", "o": ["Une orchidée", "Une fougère", "Un palmier", "Un cactus"], "b": 0, "d": 1 },
+      { "t": "Avec quoi fait-on des frites ?", "o": ["Des courges", "Des carottes", "Des pommes de terre", "Des navets"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quel est l’ingrédient principal d’une omelette ?", "o": ["La farine", "Le lait", "Le riz", "Les œufs"], "b": 3, "d": 0, "n": 1 },
+      { "t": "De quel pays viennent les spaghettis à la carbonara ?", "o": ["L’Italie", "La Grèce", "L’Espagne", "La France"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quel légume fait souvent pleurer quand on le coupe ?", "o": ["La courgette", "L’oignon", "La carotte", "Le poireau"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Avec quel fruit fait-on le cidre ?", "o": ["Le raisin", "La poire", "La cerise", "La pomme"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel plat alsacien associe chou fermenté et charcuterie ?", "o": ["La flammekueche", "La choucroute", "Le baeckeoffe", "Le kouglof"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel ingrédient colore le risotto à la milanaise ?", "o": ["Le safran", "Le paprika", "Le curcuma", "La tomate"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel gâteau breton est très riche en beurre et en sucre ?", "o": ["La galette-saucisse", "Le quatre-quarts", "Le kouign-amann", "Le far"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Que veut dire « al dente » ?", "o": ["Ferme sous la dent", "Bien salé", "Très cuit", "Servi froid"], "b": 0, "d": 1, "n": 1 },
+      { "t": "De quel pays vient le chimichurri ?", "o": ["Le Pérou", "Le Chili", "L’Argentine", "Le Mexique"], "b": 2, "d": 1, "n": 1 }
     ] },
     { "id": "t9", "nom": "Noël et fêtes", "q": [
       { "t": "Combien de rennes tirent le traîneau du père Noël, avec Rudolphe ?", "o": ["6", "8", "9", "12"], "b": 2, "d": 0 },
@@ -14938,7 +15072,17 @@ var mqtt = (() => {
       { "t": "Combien de desserts sert-on traditionnellement à Noël en Provence ?", "o": ["7", "10", "12", "13"], "b": 3, "d": 1 },
       { "t": "Quel plat est devenu une tradition de Noël au Japon ?", "o": ["Les ramens", "Les sushis", "Le poulet frit", "Le curry"], "b": 2, "d": 1 },
       { "t": "Quel chanteur a fait de « White Christmas » un succès en 1942 ?", "o": ["Bing Crosby", "Dean Martin", "Frank Sinatra", "Elvis Presley"], "b": 0, "d": 1 },
-      { "t": "Lequel est l’un des Rois mages ?", "o": ["Hérode", "Melchior", "Barnabé", "Nicodème"], "b": 1, "d": 1 }
+      { "t": "Lequel est l’un des Rois mages ?", "o": ["Hérode", "Melchior", "Barnabé", "Nicodème"], "b": 1, "d": 1 },
+      { "t": "Que met-on traditionnellement au sommet du sapin ?", "o": ["Une étoile", "Une chaussette", "Un cadeau", "Une citrouille"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quel gâteau roulé mange-t-on à Noël en France ?", "o": ["Le paris-brest", "La galette", "La bûche", "Le fraisier"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle fête se célèbre le 31 octobre ?", "o": ["Pâques", "Mardi gras", "La Chandeleur", "Halloween"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Que cherche-t-on dans le jardin à Pâques ?", "o": ["Des citrouilles", "Des œufs", "Des fèves", "Des sapins"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Que mange-t-on à la Chandeleur ?", "o": ["Des dragées", "Des crêpes", "Des huîtres", "Du chocolat"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Combien de temps dure le calendrier de l’Avent classique ?", "o": ["12 jours", "24 jours", "30 jours", "31 jours"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Dans quel pays la fête des Morts est-elle célébrée avec des crânes en sucre ?", "o": ["Cuba", "L’Espagne", "Le Brésil", "Le Mexique"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Quelle région française est célèbre pour ses santons ?", "o": ["La Provence", "La Bretagne", "L’Alsace", "La Normandie"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel saint distribue des cadeaux le 6 décembre ?", "o": ["Saint Patrick", "Saint Valentin", "Saint Nicolas", "Saint Martin"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Que célèbre-t-on le 17 mars en Irlande ?", "o": ["La Saint-Jean", "Le Boxing Day", "La Saint-Patrick", "Thanksgiving"], "b": 2, "d": 1, "n": 1 }
     ] },
     { "id": "t10", "nom": "Animaux", "q": [
       { "t": "Comment s’appelle le petit de la jument ?", "o": ["Le veau", "Le faon", "Le poulain", "L’agneau"], "b": 2, "d": 0 },
@@ -14960,7 +15104,17 @@ var mqtt = (() => {
       { "t": "Comment s’appelle le petit du sanglier ?", "o": ["Le levraut", "Le faon", "Le louveteau", "Le marcassin"], "b": 3, "d": 1 },
       { "t": "À quelle famille appartient le plus petit oiseau du monde ?", "o": ["Les hirondelles", "Les mésanges", "Les colibris", "Les moineaux"], "b": 2, "d": 1 },
       { "t": "Quel mammifère pond des œufs ?", "o": ["L’ornithorynque", "Le tatou", "Le koala", "Le wombat"], "b": 0, "d": 1 },
-      { "t": "Combien d’yeux a une abeille ?", "o": ["2", "4", "5", "8"], "b": 2, "d": 1 }
+      { "t": "Combien d’yeux a une abeille ?", "o": ["2", "4", "5", "8"], "b": 2, "d": 1 },
+      { "t": "Quel animal est surnommé le roi des animaux ?", "o": ["Le tigre", "Le lion", "L’éléphant", "L’ours"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel est le petit de la vache ?", "o": ["Le chevreau", "Le poulain", "L’agneau", "Le veau"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel animal porte sa maison sur son dos ?", "o": ["L’escargot", "La grenouille", "La limace", "Le ver de terre"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Combien de pattes a un insecte ?", "o": ["4", "6", "8", "10"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel animal construit des barrages ?", "o": ["La loutre", "Le raton laveur", "Le castor", "Le blaireau"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quel est le plus gros félin du monde ?", "o": ["Le lion", "Le jaguar", "Le léopard", "Le tigre"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Comment appelle-t-on un groupe de loups ?", "o": ["Un troupeau", "Un banc", "Une meute", "Un essaim"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel est le plus long serpent venimeux du monde ?", "o": ["Le cobra royal", "Le crotale", "Le mamba noir", "La vipère aspic"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel animal a des empreintes digitales presque identiques à celles des humains ?", "o": ["Le cheval", "Le koala", "Le chat", "Le phoque"], "b": 1, "d": 1, "n": 1 },
+      { "t": "De quoi se nourrit presque uniquement le panda géant ?", "o": ["De poisson", "De bambou", "De fourmis", "De feuilles d’eucalyptus"], "b": 1, "d": 1, "n": 1 }
     ] },
     { "id": "t11", "nom": "Livres et BD", "q": [
       { "t": "Qui a écrit « Harry Potter » ?", "o": ["Suzanne Collins", "J. R. R. Tolkien", "J. K. Rowling", "Philip Pullman"], "b": 2, "d": 0 },
@@ -14982,7 +15136,17 @@ var mqtt = (() => {
       { "t": "Quel capitaine commande le Nautilus ?", "o": ["Crochet", "Nemo", "Achab", "Haddock"], "b": 1, "d": 1 },
       { "t": "Qui a écrit « Crime et Châtiment » ?", "o": ["Gogol", "Dostoïevski", "Tolstoï", "Tchekhov"], "b": 1, "d": 1 },
       { "t": "Qui a créé Gaston Lagaffe ?", "o": ["Franquin", "Peyo", "Roba", "Morris"], "b": 0, "d": 1 },
-      { "t": "Qui dessine « One Piece » ?", "o": ["Naoki Urasawa", "Masashi Kishimoto", "Eiichirō Oda", "Akira Toriyama"], "b": 2, "d": 1 }
+      { "t": "Qui dessine « One Piece » ?", "o": ["Naoki Urasawa", "Masashi Kishimoto", "Eiichirō Oda", "Akira Toriyama"], "b": 2, "d": 1 },
+      { "t": "Quel enfant de bois voit son nez s’allonger quand il ment ?", "o": ["Pinocchio", "Oliver Twist", "Peter Pan", "Le Petit Poucet"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Qui est le meilleur ami d’Astérix ?", "o": ["Ordralfabétix", "Idéfix", "Obélix", "Panoramix"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quel conte met en scène une fille, sa grand-mère et un loup ?", "o": ["Boucle d’or", "Le Petit Chaperon rouge", "Blanche-Neige", "Cendrillon"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Comment s’appelle la fée de Peter Pan ?", "o": ["Viviane", "Morgane", "Mélusine", "Clochette"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel capitaine est l’ami barbu de Tintin ?", "o": ["Haddock", "Achab", "Nemo", "Crochet"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Qui a écrit « Le Comte de Monte-Cristo » ?", "o": ["Théophile Gautier", "Victor Hugo", "Eugène Sue", "Alexandre Dumas"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Qui a écrit « Germinal » ?", "o": ["Honoré de Balzac", "Gustave Flaubert", "Émile Zola", "Jules Vallès"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Qui a créé Hercule Poirot ?", "o": ["Arthur Conan Doyle", "Agatha Christie", "Georges Simenon", "Maurice Leblanc"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Dans quel roman trouve-t-on Big Brother ?", "o": ["La Ferme des animaux", "1984", "Fahrenheit 451", "Le Meilleur des mondes"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Qui a écrit « Les Fleurs du mal » ?", "o": ["Arthur Rimbaud", "Paul Verlaine", "Charles Baudelaire", "Stéphane Mallarmé"], "b": 2, "d": 1, "n": 1 }
     ] },
     { "id": "t12", "nom": "Internet et technologie", "q": [
       { "t": "Qui a cofondé Microsoft ?", "o": ["Steve Jobs", "Jeff Bezos", "Mark Zuckerberg", "Bill Gates"], "b": 3, "d": 0 },
@@ -15004,7 +15168,17 @@ var mqtt = (() => {
       { "t": "Quelle machine allemande Alan Turing a-t-il aidé à déchiffrer ?", "o": ["ENIAC", "Enigma", "Univac", "Colossus"], "b": 1, "d": 1 },
       { "t": "Quel réseau est l’ancêtre d’internet ?", "o": ["Ethernet", "Minitel", "Bluetooth", "Arpanet"], "b": 3, "d": 1 },
       { "t": "Quel langage Guido van Rossum a-t-il créé ?", "o": ["PHP", "Ruby", "Python", "Java"], "b": 2, "d": 1 },
-      { "t": "Qui est considérée comme la première programmeuse de l’histoire ?", "o": ["Ada Lovelace", "Hedy Lamarr", "Grace Hopper", "Margaret Hamilton"], "b": 0, "d": 1 }
+      { "t": "Qui est considérée comme la première programmeuse de l’histoire ?", "o": ["Ada Lovelace", "Hedy Lamarr", "Grace Hopper", "Margaret Hamilton"], "b": 0, "d": 1 },
+      { "t": "Quel réseau sans fil sert souvent à relier un casque au téléphone ?", "o": ["Le Bluetooth", "Le GPS", "Le HDMI", "La fibre"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Que fait la touche « Échap » dans une vidéo en plein écran ?", "o": ["Elle met en pause", "Elle télécharge", "Elle quitte le plein écran", "Elle coupe le son"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quel moteur de recherche appartient à Microsoft ?", "o": ["DuckDuckGo", "Bing", "Google", "Qwant"], "b": 1, "d": 0, "n": 1 },
+      { "t": "À quoi sert une souris d’ordinateur ?", "o": ["À filmer", "À imprimer", "À écouter", "À déplacer le pointeur"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel système équipe les iPhone ?", "o": ["iOS", "Linux", "Windows", "Android"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Que veut dire « USB » ?", "o": ["Ultra Speed Band", "Universal Serial Bus", "Universal System Backup", "United System Board"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Que veut dire « IA » en informatique ?", "o": ["Information analysée", "Internet avancé", "Intelligence artificielle", "Interface automatique"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quelle entreprise a créé ChatGPT ?", "o": ["Meta", "Apple", "Google", "OpenAI"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Combien d’octets y a-t-il dans un kibioctet ?", "o": ["512", "1000", "1024", "2048"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel navigateur a été créé par la fondation Mozilla ?", "o": ["Safari", "Firefox", "Edge", "Opera"], "b": 1, "d": 1, "n": 1 }
     ] },
     { "id": "t13", "nom": "Dessins animés", "q": [
       { "t": "Quel poisson-clown son père cherche-t-il dans tout l’océan ?", "o": ["Polochon", "Marin", "Nemo", "Dory"], "b": 2, "d": 0 },
@@ -15026,7 +15200,17 @@ var mqtt = (() => {
       { "t": "Quel est le nom saiyan de Son Goku ?", "o": ["Vegeta", "Broly", "Raditz", "Kakarot"], "b": 3, "d": 1 },
       { "t": "Comment s’appelle le caméléon de Raiponce ?", "o": ["Pascal", "Pabbie", "Maximus", "Flynn"], "b": 0, "d": 1 },
       { "t": "Comment s’appelle le vaisseau des humains dans « Wall-E » ?", "o": ["Le Nostromo", "L’Enterprise", "L’Axiom", "Le Nautilus"], "b": 2, "d": 1 },
-      { "t": "En quelle année « Le Roi lion » de Disney est-il sorti au cinéma ?", "o": ["1989", "1991", "1994", "1998"], "b": 2, "d": 1 }
+      { "t": "En quelle année « Le Roi lion » de Disney est-il sorti au cinéma ?", "o": ["1989", "1991", "1994", "1998"], "b": 2, "d": 1 },
+      { "t": "Comment s’appelle le chien de Mickey ?", "o": ["Dingo", "Rantanplan", "Pluto", "Milou"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle souris est poursuivie par Tom ?", "o": ["Minnie", "Jerry", "Speedy", "Stuart"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel ourson adore le miel ?", "o": ["Baloo", "Paddington", "Petit Ours brun", "Winnie"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel cochon rose est l’héroïne d’un dessin animé anglais ?", "o": ["Peppa", "Babe", "Porcinet", "Piggy"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quel éléphant vole grâce à ses grandes oreilles ?", "o": ["Elmer", "Babar", "Horton", "Dumbo"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Comment s’appellent les jumeaux de « Souvenirs de Gravity Falls » ?", "o": ["Phinéas et Ferb", "Dipper et Mabel", "Lilo et Stitch", "Timon et Pumbaa"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quelles émotions animent « Vice-versa » dès le premier film ?", "o": ["Joie, Envie, Ennui, Peur, Honte", "Amour, Haine, Peur, Joie, Honte", "Joie, Tristesse, Colère, Peur, Dégoût", "Colère, Joie, Embarras, Ennui, Peur"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel studio a produit « Shrek » ?", "o": ["DreamWorks", "Illumination", "Pixar", "Disney"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Qui est le père de Son Gohan dans « Dragon Ball Z » ?", "o": ["Vegeta", "Krilin", "Son Goku", "Piccolo"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel film met en scène un robot géant venu de l’espace et l’enfant Hogarth ?", "o": ["Robots", "Le Géant de fer", "Les Nouveaux Héros", "Astro Boy"], "b": 1, "d": 1, "n": 1 }
     ] },
     { "id": "t14", "nom": "Mythologie", "q": [
       { "t": "Qui est le roi des dieux grecs ?", "o": ["Apollon", "Zeus", "Arès", "Hadès"], "b": 1, "d": 0 },
@@ -15048,7 +15232,17 @@ var mqtt = (() => {
       { "t": "Qui a donné à Thésée le fil pour sortir du labyrinthe ?", "o": ["Électre", "Médée", "Ariane", "Phèdre"], "b": 2, "d": 1 },
       { "t": "Qui est la mère d’Achille ?", "o": ["Léda", "Thétis", "Gaïa", "Niobé"], "b": 1, "d": 1 },
       { "t": "Comment s’appelle la fin du monde nordique ?", "o": ["Le Valhalla", "Yggdrasil", "Le Bifröst", "Le Ragnarök"], "b": 3, "d": 1 },
-      { "t": "Qui a volé le feu aux dieux pour le donner aux hommes ?", "o": ["Sisyphe", "Prométhée", "Icare", "Tantale"], "b": 1, "d": 1 }
+      { "t": "Qui a volé le feu aux dieux pour le donner aux hommes ?", "o": ["Sisyphe", "Prométhée", "Icare", "Tantale"], "b": 1, "d": 1 },
+      { "t": "Qui règne sur les Enfers grecs ?", "o": ["Apollon", "Hadès", "Zeus", "Poséidon"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel chien à trois têtes garde les Enfers ?", "o": ["Orthos", "Fenrir", "Argos", "Cerbère"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Qui s’est brûlé les ailes en volant trop près du Soleil ?", "o": ["Icare", "Phaéton", "Dédale", "Persée"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quel héros a affronté Méduse ?", "o": ["Achille", "Jason", "Persée", "Ulysse"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Dans quel objet se cachaient les Grecs pour entrer dans Troie ?", "o": ["Une statue d’or", "Un tonneau", "Un bateau", "Un cheval de bois"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Qui a ouvert la jarre contenant les maux de l’humanité ?", "o": ["Hélène", "Pandore", "Eurydice", "Cassandre"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel dieu romain a deux visages ?", "o": ["Vulcain", "Saturne", "Janus", "Mercure"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Que cherchaient Jason et les Argonautes ?", "o": ["La Toison d’or", "Les pommes d’or", "Le feu sacré", "Le Graal"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quelle déesse égyptienne a une tête de chatte ?", "o": ["Isis", "Nout", "Bastet", "Hathor"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel dieu nordique a sacrifié un œil pour la sagesse ?", "o": ["Thor", "Odin", "Heimdall", "Tyr"], "b": 1, "d": 1, "n": 1 }
     ] },
     { "id": "t15", "nom": "Années 80, 90 et 2000", "q": [
       { "t": "Quel casse-tête coloré a fait fureur dans les années 80 ?", "o": ["Le Rubik’s Cube", "Le Tangram", "Le Taquin", "Le Sudoku"], "b": 0, "d": 0 },
@@ -15070,7 +15264,17 @@ var mqtt = (() => {
       { "t": "Quel groupe chante « Smalltown Boy » ?", "o": ["Bronski Beat", "Pet Shop Boys", "Depeche Mode", "Erasure"], "b": 0, "d": 1 },
       { "t": "En quelle année Facebook a-t-il été lancé ?", "o": ["2001", "2004", "2006", "2008"], "b": 1, "d": 1 },
       { "t": "Comment s’appelait la brebis clonée née en 1996 ?", "o": ["Polly", "Dolly", "Molly", "Daisy"], "b": 1, "d": 1 },
-      { "t": "Dans quel café se retrouvent les héros de « Friends » ?", "o": ["Le Monk’s", "Le Peach Pit", "Le Central Perk", "Le MacLaren’s"], "b": 2, "d": 1 }
+      { "t": "Dans quel café se retrouvent les héros de « Friends » ?", "o": ["Le Monk’s", "Le Peach Pit", "Le Central Perk", "Le MacLaren’s"], "b": 2, "d": 1 },
+      { "t": "Quels disques en carton collectionnait-on dans les cours de récré des années 90 ?", "o": ["Les scoubidous", "Les osselets", "Les pogs", "Les dominos"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quel lecteur MP3 Apple lance-t-il en 2001 ?", "o": ["Le Discman", "Le Walkman", "Le Zune", "L’iPod"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel site de vidéos est né en 2005 ?", "o": ["Dailymotion", "YouTube", "Netflix", "Twitch"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel petit robot en peluche ressemblant à un hibou parlait à la fin des années 90 ?", "o": ["Le Furby", "Le Tamagotchi", "Le Bisounours", "Le Popples"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quel logiciel de messagerie envoyait des « wizz » ?", "o": ["Outlook", "Skype", "MSN Messenger", "WhatsApp"], "b": 2, "d": 0, "n": 1 },
+      { "t": "En quelle année la navette Challenger a-t-elle explosé ?", "o": ["1981", "1986", "1990", "2003"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel président français a été élu en 1981 ?", "o": ["Valéry Giscard d’Estaing", "Jacques Chirac", "Georges Pompidou", "François Mitterrand"], "b": 3, "d": 1, "n": 1 },
+      { "t": "En quelle année est sorti le premier film « Matrix » ?", "o": ["1995", "1997", "1999", "2001"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel réseau social français permettait de tenir un blog dans les années 2000 ?", "o": ["Caramail", "Skyrock Blog", "Viadeo", "Copains d’avant"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel téléphone de Motorola à clapet a marqué 2004 ?", "o": ["Le Razr V3", "Le StarTAC", "Le 3310", "Le BlackBerry"], "b": 0, "d": 1, "n": 1 }
     ] },
     { "id": "t16", "nom": "Marques et logos", "q": [
       { "t": "Quelle marque a une virgule pour logo ?", "o": ["Reebok", "Nike", "Adidas", "Puma"], "b": 1, "d": 0 },
@@ -15092,7 +15296,17 @@ var mqtt = (() => {
       { "t": "Quelle créature figure sur le logo de Starbucks ?", "o": ["Une licorne", "Une sirène", "Une fée", "Un dragon"], "b": 1, "d": 1 },
       { "t": "Que veut dire « Volkswagen » ?", "o": ["Voiture du futur", "Voiture de ville", "Voiture du peuple", "Voiture rapide"], "b": 2, "d": 1 },
       { "t": "Dans quelle ville se trouve le siège de Michelin ?", "o": ["Clermont-Ferrand", "Toulouse", "Saint-Étienne", "Lyon"], "b": 0, "d": 1 },
-      { "t": "Quelle marque de montres a une couronne pour logo ?", "o": ["Tissot", "Omega", "Swatch", "Rolex"], "b": 3, "d": 1 }
+      { "t": "Quelle marque de montres a une couronne pour logo ?", "o": ["Tissot", "Omega", "Swatch", "Rolex"], "b": 3, "d": 1 },
+      { "t": "Quelle marque a une pomme croquée pour logo ?", "o": ["Orange", "Mango", "Raspberry Pi", "Apple"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quelle marque de soda a un logo blanc sur fond rouge ?", "o": ["Coca-Cola", "Orangina", "Sprite", "Pepsi"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quelle marque de sport a trois bandes ?", "o": ["Reebok", "Nike", "Adidas", "Puma"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Quelle marque vend des briques en plastique à emboîter ?", "o": ["Playmobil", "Lego", "Meccano", "Kapla"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel oiseau était le logo de Twitter ?", "o": ["Un oiseau bleu", "Un perroquet", "Un aigle", "Un hibou"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quelle marque automobile a une étoile à trois branches ?", "o": ["Audi", "Mercedes-Benz", "BMW", "Subaru"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quel fruit donne son nom à un opérateur télécom français ?", "o": ["Citron", "Cerise", "Orange", "Kiwi"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Dans quel pays la marque Zara a-t-elle été créée ?", "o": ["La Suède", "L’Italie", "Le Portugal", "L’Espagne"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Quelle marque de luxe a pour emblème une calèche et un cheval ?", "o": ["Hermès", "Cartier", "Chanel", "Gucci"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Quel groupe français possède Louis Vuitton et Dior ?", "o": ["Hermès", "L’Oréal", "Kering", "LVMH"], "b": 3, "d": 1, "n": 1 }
     ] },
     { "id": "t17", "nom": "Expressions françaises", "q": [
       { "t": "Que fait-on quand on « pose un lapin » ?", "o": ["On s’endort", "On ne vient pas à un rendez-vous", "On dit un mensonge", "On fait un cadeau"], "b": 1, "d": 0 },
@@ -15114,7 +15328,17 @@ var mqtt = (() => {
       { "t": "Complétez : « Sabler le… »", "o": ["champagne", "repas", "chemin", "fromage"], "b": 0, "d": 1 },
       { "t": "Qu’est-ce qu’un « violon d’Ingres » ?", "o": ["Un mensonge", "Un chagrin", "Un objet volé", "Un passe-temps"], "b": 3, "d": 1 },
       { "t": "Que voulait dire « faire long feu » à l’origine ?", "o": ["Se réchauffer", "Échouer", "Se mettre en colère", "Durer longtemps"], "b": 1, "d": 1 },
-      { "t": "Que veut dire « être Gros-Jean comme devant » ?", "o": ["Arriver premier", "Être très riche", "Se retrouver déçu, sans rien", "Avoir trop mangé"], "b": 2, "d": 1 }
+      { "t": "Que veut dire « être Gros-Jean comme devant » ?", "o": ["Arriver premier", "Être très riche", "Se retrouver déçu, sans rien", "Avoir trop mangé"], "b": 2, "d": 1 },
+      { "t": "Complétez : « Avoir d’autres chats à… »", "o": ["fouetter", "promener", "caresser", "nourrir"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Complétez : « Qui vole un œuf vole un… »", "o": ["coq", "veau", "bœuf", "poulet"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Que veut dire « il fait un froid de canard » ?", "o": ["Il y a du vent", "Il fait humide", "Il pleut beaucoup", "Il fait très froid"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Complétez : « Mettre la charrue avant les… »", "o": ["roues", "bœufs", "chevaux", "ânes"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Que veut dire « coûter les yeux de la tête » ?", "o": ["Coûter très cher", "Être très beau", "Être introuvable", "Faire mal"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Que veut dire « avoir du pain sur la planche » ?", "o": ["Bien manger", "Avoir beaucoup de travail", "Être riche", "Être en vacances"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Que veut dire « chercher midi à quatorze heures » ?", "o": ["Perdre sa montre", "Faire la sieste", "Être en retard", "Compliquer les choses"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Que veut dire « noyer le poisson » ?", "o": ["Rater sa pêche", "Boire trop", "Embrouiller pour éviter un sujet", "Être triste"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Que veut dire « être soupe au lait » ?", "o": ["Se mettre vite en colère", "Être gourmand", "Être timide", "Être fatigué"], "b": 0, "d": 1, "n": 1 },
+      { "t": "Que veut dire « c’est tiré par les cheveux » ?", "o": ["C’est urgent", "C’est douloureux", "C’est peu crédible", "C’est très drôle"], "b": 2, "d": 1, "n": 1 }
     ] },
     { "id": "t18", "nom": "Espace", "q": [
       { "t": "Quelle planète est surnommée la planète rouge ?", "o": ["Saturne", "Mars", "Vénus", "Jupiter"], "b": 1, "d": 0 },
@@ -15136,7 +15360,17 @@ var mqtt = (() => {
       { "t": "Quel télescope spatial a été lancé en décembre 2021 ?", "o": ["Kepler", "Hubble", "Spitzer", "James-Webb"], "b": 3, "d": 1 },
       { "t": "D’où décollent les fusées Ariane ?", "o": ["De Kourou", "De Cap Canaveral", "De Toulouse", "De Baïkonour"], "b": 0, "d": 1 },
       { "t": "Sur quelle planète se trouve la Grande Tache rouge ?", "o": ["Mars", "Neptune", "Jupiter", "Saturne"], "b": 2, "d": 1 },
-      { "t": "Combien de lunes a la planète Mars ?", "o": ["0", "1", "2", "4"], "b": 2, "d": 1 }
+      { "t": "Combien de lunes a la planète Mars ?", "o": ["0", "1", "2", "4"], "b": 2, "d": 1 },
+      { "t": "Combien de temps met la Terre pour faire le tour du Soleil ?", "o": ["Un mois", "Un jour", "Dix ans", "Un an"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quel astre provoque surtout les marées sur Terre ?", "o": ["Mars", "Vénus", "La Lune", "L’étoile Polaire"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Laquelle de ces planètes est la plus grande ?", "o": ["Jupiter", "Uranus", "Saturne", "Neptune"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Comment appelle-t-on une personne qui voyage dans l’espace ?", "o": ["Un aviateur", "Un astronaute", "Un géologue", "Un astrologue"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quelle planète est la nôtre en partant du Soleil ?", "o": ["La 3e", "La 5e", "La 2e", "La 4e"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Quelle mission a posé les premiers hommes sur la Lune ?", "o": ["Gemini 4", "Soyouz 1", "Apollo 11", "Apollo 13"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quelle chienne a été envoyée en orbite en 1957 ?", "o": ["Strelka", "Laïka", "Belka", "Félicette"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Quelle est la galaxie spirale géante la plus proche de la nôtre ?", "o": ["Le Triangle", "Le Sombrero", "Le Tourbillon", "Andromède"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Sur quelle comète la sonde Rosetta a-t-elle largué Philae ?", "o": ["Halley", "Encke", "Hale-Bopp", "Tchourioumov-Guérassimenko"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Entre quelles planètes se trouve la principale ceinture d’astéroïdes ?", "o": ["Terre et Mars", "Mars et Jupiter", "Vénus et Terre", "Jupiter et Saturne"], "b": 1, "d": 1, "n": 1 }
     ] },
     { "id": "t19", "nom": "Monuments du monde", "q": [
       { "t": "Dans quelle ville se trouve le Colisée ?", "o": ["Istanbul", "Athènes", "Naples", "Rome"], "b": 3, "d": 0 },
@@ -15158,7 +15392,17 @@ var mqtt = (() => {
       { "t": "Dans quelle ville se trouve le Burj Khalifa ?", "o": ["Dubaï", "Abou Dabi", "Doha", "Riyad"], "b": 0, "d": 1 },
       { "t": "Où se trouve Stonehenge ?", "o": ["En Irlande", "Au pays de Galles", "En Écosse", "En Angleterre"], "b": 3, "d": 1 },
       { "t": "En quelle année la tour Eiffel a-t-elle été inaugurée ?", "o": ["1878", "1889", "1900", "1912"], "b": 1, "d": 1 },
-      { "t": "Quelle rivière le viaduc de Millau enjambe-t-il ?", "o": ["La Dordogne", "Le Tarn", "Le Lot", "L’Aveyron"], "b": 1, "d": 1 }
+      { "t": "Quelle rivière le viaduc de Millau enjambe-t-il ?", "o": ["La Dordogne", "Le Tarn", "Le Lot", "L’Aveyron"], "b": 1, "d": 1 },
+      { "t": "Quelle grande tour en fer domine Paris ?", "o": ["La Grande Arche", "La tour Eiffel", "La tour Saint-Jacques", "La tour Montparnasse"], "b": 1, "d": 0, "n": 1 },
+      { "t": "Quel grand château Louis XIV a-t-il fait agrandir près de Paris ?", "o": ["Fontainebleau", "Chenonceau", "Versailles", "Chambord"], "b": 2, "d": 0, "n": 1 },
+      { "t": "Dans quel pays se trouve le Sphinx de Gizeh ?", "o": ["L’Égypte", "Le Mexique", "L’Irak", "La Grèce"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Dans quel pays se trouve l’Acropole ?", "o": ["L’Italie", "La Turquie", "L’Égypte", "La Grèce"], "b": 3, "d": 0, "n": 1 },
+      { "t": "Quelle cathédrale parisienne a brûlé en avril 2019 ?", "o": ["Notre-Dame", "Saint-Sulpice", "Saint-Eustache", "Le Sacré-Cœur"], "b": 0, "d": 0, "n": 1 },
+      { "t": "Dans quelle ville se trouve la porte de Brandebourg ?", "o": ["Prague", "Vienne", "Munich", "Berlin"], "b": 3, "d": 1, "n": 1 },
+      { "t": "Sur quelle île se trouvent les moaï ?", "o": ["La Crète", "L’île de Pâques", "Bali", "Madagascar"], "b": 1, "d": 1, "n": 1 },
+      { "t": "Dans quelle ville se trouve l’opéra en forme de voiles ?", "o": ["Oslo", "Singapour", "Sydney", "Melbourne"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Dans quel pays se trouve Chichén Itzá ?", "o": ["La Bolivie", "Le Guatemala", "Le Mexique", "Le Pérou"], "b": 2, "d": 1, "n": 1 },
+      { "t": "Quel château bavarois a inspiré celui de la Belle au bois dormant ?", "o": ["Linderhof", "Hohenzollern", "Heidelberg", "Neuschwanstein"], "b": 3, "d": 1, "n": 1 }
     ] },
     { "id": "t20", "nom": "Blind test", "q": [
       { "t": "Quel est cet air ?", "o": ["Alouette", "Frère Jacques", "Une souris verte", "Au clair de la lune"], "b": 1, "d": 0, "m": "150 C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2" },
@@ -15196,13 +15440,13 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Eye of the Tiger, Survivor", "Africa, Toto", "Every Breath You Take, The Police", "Sweet Dreams, Eurythmics"], "b": 2, "d": 0, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["You Spin Me Round, Dead or Alive", "Relax, Frankie Goes to Hollywood", "Blue Monday, New Order", "Tainted Love, Soft Cell"], "b": 3, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Don’t You (Forget About Me), Simple Minds", "Self Control, Laura Branigan", "Such a Shame, Talk Talk", "Fade to Grey, Visage"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Don’t You (Forget About Me), Simple Minds", "Blue Monday, New Order", "Self Control, Laura Branigan", "Such a Shame, Talk Talk"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["You Spin Me Round, Dead or Alive", "Relax, Frankie Goes to Hollywood", "Blue Monday, New Order", "Don’t You (Forget About Me), Simple Minds"], "b": 0, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Don’t You (Forget About Me), Simple Minds", "Blue Monday, New Order", "Self Control, Laura Branigan", "Such a Shame, Talk Talk"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6hHc7Pks7wtBIW8Z6A0iFq" },
+      { "t": "Quel est ce titre ?", "o": ["You Spin Me Round, Dead or Alive", "Relax, Frankie Goes to Hollywood", "Blue Monday, New Order", "Don’t You (Forget About Me), Simple Minds"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1ChulFMnwxoD74Me8eX2TU" },
       { "t": "Quel est ce titre ?", "o": ["Tainted Love, Soft Cell", "Maniac, Michael Sembello", "You Spin Me Round, Dead or Alive", "Relax, Frankie Goes to Hollywood"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Fade to Grey, Visage", "Enola Gay, OMD", "Maniac, Michael Sembello", "Such a Shame, Talk Talk"], "b": 3, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Fade to Grey, Visage", "Enola Gay, OMD", "Maniac, Michael Sembello", "Such a Shame, Talk Talk"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4BixGe6AcqJU2etTzeh2cN" },
       { "t": "Quel est ce titre ?", "o": ["Blue Monday, New Order", "Don’t You (Forget About Me), Simple Minds", "Relax, Frankie Goes to Hollywood", "Self Control, Laura Branigan"], "b": 2, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Enola Gay, OMD", "Maniac, Michael Sembello", "Tainted Love, Soft Cell", "You Spin Me Round, Dead or Alive"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Such a Shame, Talk Talk", "Fade to Grey, Visage", "Self Control, Laura Branigan", "Enola Gay, OMD"], "b": 2, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Such a Shame, Talk Talk", "Fade to Grey, Visage", "Self Control, Laura Branigan", "Enola Gay, OMD"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6JNJERZGJwDVgkmbohBw7u" },
       { "t": "Quel est ce titre ?", "o": ["Enola Gay, OMD", "Maniac, Michael Sembello", "Fade to Grey, Visage", "Tainted Love, Soft Cell"], "b": 2, "d": 1, "w": 1 }
     ] },
     { "id": "t23", "nom": "Blind test années 90 et 2000", "sp": 1, "q": [
@@ -15216,13 +15460,13 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Everybody, Backstreet Boys", "Lose Yourself, Eminem", "Crazy in Love, Beyoncé", "Baby One More Time, Britney Spears"], "b": 1, "d": 0, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Blue (Da Ba Dee), Eiffel 65", "Smells Like Teen Spirit, Nirvana", "Hips Don’t Lie, Shakira", "Barbie Girl, Aqua"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7lMIJ4EFWRVoAIPDpeGyM3" },
       { "t": "Quel est ce titre ?", "o": ["Umbrella, Rihanna", "Blue (Da Ba Dee), Eiffel 65", "Smells Like Teen Spirit, Nirvana", "Hips Don’t Lie, Shakira"], "b": 0, "d": 0, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Lady (Hear Me Tonight), Modjo", "Zombie, The Cranberries", "Bitter Sweet Symphony, The Verve", "What Is Love, Haddaway"], "b": 3, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Rhythm Is a Dancer, Snap!", "Torn, Natalie Imbruglia", "Music Sounds Better with You, Stardust", "Freed from Desire, Gala"], "b": 0, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Lady (Hear Me Tonight), Modjo", "Zombie, The Cranberries", "Bitter Sweet Symphony, The Verve", "What Is Love, Haddaway"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/7JkZ2hQdDonRURJjlMuh8q" },
+      { "t": "Quel est ce titre ?", "o": ["Rhythm Is a Dancer, Snap!", "Torn, Natalie Imbruglia", "Music Sounds Better with You, Stardust", "Freed from Desire, Gala"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/5uFYYOyT3EclOVhiFzPJSz" },
       { "t": "Quel est ce titre ?", "o": ["Murder on the Dancefloor, Sophie Ellis-Bextor", "Bitter Sweet Symphony, The Verve", "Mr. Brightside, The Killers", "Rhythm Is a Dancer, Snap!"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Music Sounds Better with You, Stardust", "Torn, Natalie Imbruglia", "Freed from Desire, Gala", "What Is Love, Haddaway"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["What Is Love, Haddaway", "Lady (Hear Me Tonight), Modjo", "Freed from Desire, Gala", "Zombie, The Cranberries"], "b": 2, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Lady (Hear Me Tonight), Modjo", "Zombie, The Cranberries", "Bitter Sweet Symphony, The Verve", "Murder on the Dancefloor, Sophie Ellis-Bextor"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Music Sounds Better with You, Stardust", "Freed from Desire, Gala", "What Is Love, Haddaway", "Lady (Hear Me Tonight), Modjo"], "b": 0, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Music Sounds Better with You, Stardust", "Torn, Natalie Imbruglia", "Freed from Desire, Gala", "What Is Love, Haddaway"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1Jaah2tmN9Hv81A87KZ1MU" },
+      { "t": "Quel est ce titre ?", "o": ["What Is Love, Haddaway", "Lady (Hear Me Tonight), Modjo", "Freed from Desire, Gala", "Zombie, The Cranberries"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3u5N55tHf7hXATSQrjBh2q" },
+      { "t": "Quel est ce titre ?", "o": ["Lady (Hear Me Tonight), Modjo", "Zombie, The Cranberries", "Bitter Sweet Symphony, The Verve", "Murder on the Dancefloor, Sophie Ellis-Bextor"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/49X0LAl6faAusYq02PRAY6" },
+      { "t": "Quel est ce titre ?", "o": ["Music Sounds Better with You, Stardust", "Freed from Desire, Gala", "What Is Love, Haddaway", "Lady (Hear Me Tonight), Modjo"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/303ccTay2FiDTZ9fZ2AdBt" },
       { "t": "Quel est ce titre ?", "o": ["Mr. Brightside, The Killers", "Rhythm Is a Dancer, Snap!", "Murder on the Dancefloor, Sophie Ellis-Bextor", "Torn, Natalie Imbruglia"], "b": 2, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Bitter Sweet Symphony, The Verve", "Murder on the Dancefloor, Sophie Ellis-Bextor", "Zombie, The Cranberries", "Mr. Brightside, The Killers"], "b": 2, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Rhythm Is a Dancer, Snap!", "Torn, Natalie Imbruglia", "Music Sounds Better with You, Stardust", "Mr. Brightside, The Killers"], "b": 3, "d": 1, "w": 1 }
@@ -15239,15 +15483,15 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Despacito, Luis Fonsi", "Bad Guy, Billie Eilish", "Uptown Funk, Mark Ronson et Bruno Mars", "Get Lucky, Daft Punk"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/69kOkLUCkxIZYexIgSG8rq" },
       { "t": "Quel est ce titre ?", "o": ["Gangnam Style, PSY", "Shake It Off, Taylor Swift", "Rolling in the Deep, Adele", "Shape of You, Ed Sheeran"], "b": 1, "d": 0, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Take Me to Church, Hozier", "Counting Stars, OneRepublic", "Dance Monkey, Tones and I", "Wake Me Up, Avicii"], "b": 3, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["As It Was, Harry Styles", "Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Dance Monkey, Tones and I"], "b": 3, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Pumped Up Kicks, Foster the People", "Flowers, Miley Cyrus"], "b": 0, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["As It Was, Harry Styles", "Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Dance Monkey, Tones and I"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2XU0oxnq2qxCpomAAuJY8K" },
+      { "t": "Quel est ce titre ?", "o": ["Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Pumped Up Kicks, Foster the People", "Flowers, Miley Cyrus"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/39LLxExYz6ewLAcYrzQQyP" },
       { "t": "Quel est ce titre ?", "o": ["Take Me to Church, Hozier", "Counting Stars, OneRepublic", "Dance Monkey, Tones and I", "As It Was, Harry Styles"], "b": 0, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Wake Me Up, Avicii", "Take Me to Church, Hozier", "Royals, Lorde", "Counting Stars, OneRepublic"], "b": 2, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Royals, Lorde", "Wake Me Up, Avicii", "Flowers, Miley Cyrus", "Take Me to Church, Hozier"], "b": 2, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Royals, Lorde", "Wake Me Up, Avicii", "Flowers, Miley Cyrus", "Take Me to Church, Hozier"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/7DSAEUvxU8FajXtRloy8M0" },
       { "t": "Quel est ce titre ?", "o": ["Dance Monkey, Tones and I", "As It Was, Harry Styles", "Counting Stars, OneRepublic", "Levitating, Dua Lipa"], "b": 2, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Pumped Up Kicks, Foster the People", "Somebody That I Used to Know, Gotye", "Flowers, Miley Cyrus", "Royals, Lorde"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["As It Was, Harry Styles", "Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Pumped Up Kicks, Foster the People"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Flowers, Miley Cyrus", "Pumped Up Kicks, Foster the People", "Royals, Lorde", "Wake Me Up, Avicii"], "b": 1, "d": 1, "w": 1 }
+      { "t": "Quel est ce titre ?", "o": ["As It Was, Harry Styles", "Levitating, Dua Lipa", "Somebody That I Used to Know, Gotye", "Pumped Up Kicks, Foster the People"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4Dvkj6JhhA12EX05fT7y2e" },
+      { "t": "Quel est ce titre ?", "o": ["Flowers, Miley Cyrus", "Pumped Up Kicks, Foster the People", "Royals, Lorde", "Wake Me Up, Avicii"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/7w87IxuO7BDcJ3YUqCyMTT" }
     ] },
     { "id": "t25", "nom": "Blind test chanson française", "sp": 1, "q": [
       { "t": "Quel est ce titre ?", "o": ["La Bohème, Charles Aznavour", "Balance ton quoi, Angèle", "Alors on danse, Stromae", "Les Lacs du Connemara, Michel Sardou"], "b": 3, "d": 0, "w": 1 },
@@ -15261,15 +15505,15 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Balance ton quoi, Angèle", "La Bohème, Charles Aznavour", "Alors on danse, Stromae", "Alexandrie Alexandra, Claude François"], "b": 1, "d": 0, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Alors on danse, Stromae", "Alexandrie Alexandra, Claude François", "Quand la musique est bonne, Jean-Jacques Goldman", "Balance ton quoi, Angèle"], "b": 3, "d": 0, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "Laissez-moi danser, Dalida", "Un autre monde, Téléphone"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Résiste, France Gall", "Le Sud, Nino Ferrer", "Marcia Baila, Les Rita Mitsouko", "Mistral gagnant, Renaud"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Les Démons de minuit, Images", "Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "L’Aventurier, Indochine"], "b": 3, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Résiste, France Gall", "Le Sud, Nino Ferrer", "Un autre monde, Téléphone", "Marcia Baila, Les Rita Mitsouko"], "b": 2, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Mistral gagnant, Renaud", "L’Aventurier, Indochine", "Les Démons de minuit, Images", "Marcia Baila, Les Rita Mitsouko"], "b": 3, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Résiste, France Gall", "Le Sud, Nino Ferrer", "Marcia Baila, Les Rita Mitsouko", "Mistral gagnant, Renaud"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2IAq7NOjlLVe6bnu0YwdOV" },
+      { "t": "Quel est ce titre ?", "o": ["Les Démons de minuit, Images", "Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "L’Aventurier, Indochine"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2UC5XnHA1Wn9FjQmbjNca9" },
+      { "t": "Quel est ce titre ?", "o": ["Résiste, France Gall", "Le Sud, Nino Ferrer", "Un autre monde, Téléphone", "Marcia Baila, Les Rita Mitsouko"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0A87jB4esj0cTaL9wJhvXi" },
+      { "t": "Quel est ce titre ?", "o": ["Mistral gagnant, Renaud", "L’Aventurier, Indochine", "Les Démons de minuit, Images", "Marcia Baila, Les Rita Mitsouko"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/43THPstJP6RXLMd7ryXyNf" },
       { "t": "Quel est ce titre ?", "o": ["Laissez-moi danser, Dalida", "Un autre monde, Téléphone", "Résiste, France Gall", "Le Sud, Nino Ferrer"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["L’Aventurier, Indochine", "Mistral gagnant, Renaud", "Les Démons de minuit, Images", "Désenchantée, Mylène Farmer"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Laissez-moi danser, Dalida", "Femme libérée, Cookie Dingler", "Un autre monde, Téléphone", "Résiste, France Gall"], "b": 1, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["L’Aventurier, Indochine", "Mistral gagnant, Renaud", "Les Démons de minuit, Images", "Désenchantée, Mylène Farmer"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1MOSRjdAbUhvLNnHCdUEL5" },
+      { "t": "Quel est ce titre ?", "o": ["Laissez-moi danser, Dalida", "Femme libérée, Cookie Dingler", "Un autre monde, Téléphone", "Résiste, France Gall"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1ofu2qOdm9LN8TGXd003Kj" },
       { "t": "Quel est ce titre ?", "o": ["Marcia Baila, Les Rita Mitsouko", "Mistral gagnant, Renaud", "Le Sud, Nino Ferrer", "L’Aventurier, Indochine"], "b": 2, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "Les Démons de minuit, Images", "Laissez-moi danser, Dalida"], "b": 2, "d": 1, "w": 1 }
+      { "t": "Quel est ce titre ?", "o": ["Désenchantée, Mylène Farmer", "Femme libérée, Cookie Dingler", "Les Démons de minuit, Images", "Laissez-moi danser, Dalida"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2ne2QYNb5DjByvKPOtzQaM" }
     ] },
     { "id": "t26", "nom": "Blind test rap français", "sp": 1, "q": [
       { "t": "Quel est ce titre ?", "o": ["Je danse le Mia, IAM", "Caroline, MC Solaar", "La Boulette, Diam’s", "Djadja, Aya Nakamura"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6P8YkdLMTBA7z5nhKXgyi3" },
@@ -15282,16 +15526,16 @@ var mqtt = (() => {
       { "t": "Quel est ce titre ?", "o": ["Basique, Orelsan", "Djadja, Aya Nakamura", "Bande organisée, 13 Organisé", "Tchikita, Jul"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7sKDftgGirHWTVFMtJoDoh" },
       { "t": "Quel est ce titre ?", "o": ["Au DD, PNL", "Bella, Maître Gims", "Tchikita, Jul", "Désolé, Sexion d’Assaut"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6bXd0YhKLCTvlLVc4tErH9" },
       { "t": "Quel est ce titre ?", "o": ["La Boulette, Diam’s", "Djadja, Aya Nakamura", "Caroline, MC Solaar", "Basique, Orelsan"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7BcBFcBUwuB15Y1km6RkHZ" },
-      { "t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik", "Demain c’est loin, IAM"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Demain c’est loin, IAM", "Macarena, Damso", "Petit frère, IAM", "Réseaux, Niska"], "b": 0, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Pour ceux, Mafia K’1 Fry", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Demain c’est loin, IAM", "Macarena, Damso", "Petit frère, IAM", "Boxe avec les mots, Ärsenik"], "b": 3, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Réseaux, Niska", "Nouveau Western, MC Solaar", "Petit frère, IAM", "92i Veyron, Booba"], "b": 2, "d": 1, "w": 1 },
+      { "t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik", "Demain c’est loin, IAM"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4G01edX97eZlCmEbYewboU" },
+      { "t": "Quel est ce titre ?", "o": ["Demain c’est loin, IAM", "Macarena, Damso", "Petit frère, IAM", "Réseaux, Niska"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0QtKyWOrV5Vhw2n5Yf7LcF" },
+      { "t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Pour ceux, Mafia K’1 Fry", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3JjnCqQwWlgIz5ty1ByAbO" },
+      { "t": "Quel est ce titre ?", "o": ["Demain c’est loin, IAM", "Macarena, Damso", "Petit frère, IAM", "Boxe avec les mots, Ärsenik"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/5QSGPhlzVUIqYjmjEANDdm" },
+      { "t": "Quel est ce titre ?", "o": ["Réseaux, Niska", "Nouveau Western, MC Solaar", "Petit frère, IAM", "92i Veyron, Booba"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3jqBLwtTiUYismDiZgAgPE" },
       { "t": "Quel est ce titre ?", "o": ["Pour ceux, Mafia K’1 Fry", "Ma Benz, Suprême NTM", "Le Bilan, Nèg’ Marrons", "92i Veyron, Booba"], "b": 3, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["92i Veyron, Booba", "Pour ceux, Mafia K’1 Fry", "Nouveau Western, MC Solaar", "Ma Benz, Suprême NTM"], "b": 2, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Petit frère, IAM", "Réseaux, Niska", "Macarena, Damso", "Nouveau Western, MC Solaar"], "b": 2, "d": 1, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Nouveau Western, MC Solaar", "Réseaux, Niska", "92i Veyron, Booba", "Pour ceux, Mafia K’1 Fry"], "b": 1, "d": 1, "w": 1 },
-      { "t": "Quel est ce titre ?", "o": ["Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik", "Demain c’est loin, IAM", "Macarena, Damso"], "b": 0, "d": 1, "w": 1 }
+      { "t": "Quel est ce titre ?", "o": ["Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik", "Demain c’est loin, IAM", "Macarena, Damso"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4hElE1DmCfpoFVjczvfB5U" }
     ] },
     { "id": "t27", "nom": "Blind test films et séries", "sp": 1, "q": [
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Star Wars", "James Bond", "Pirates des Caraïbes", "Titanic"], "b": 0, "d": 0, "w": "Star Wars Main Title, John Williams", "l": "https://open.spotify.com/track/6pZulJG7dfNrI1IOFl0wDI" },
@@ -15304,16 +15548,16 @@ var mqtt = (() => {
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Pirates des Caraïbes", "Titanic", "James Bond", "Game of Thrones"], "b": 2, "d": 0, "w": "James Bond Theme, John Barry", "l": "https://open.spotify.com/track/10UEoFmzx5FUsOtGMwbQmQ" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Roi lion", "SOS Fantômes", "Star Wars", "James Bond"], "b": 0, "d": 0, "w": "Circle of Life, Carmen Twillie" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Star Wars", "SOS Fantômes", "James Bond", "Pirates des Caraïbes"], "b": 1, "d": 0, "w": "Ghostbusters, Ray Parker Jr.", "l": "https://open.spotify.com/track/3m0y8qLoznUYi73SUBP8GI" },
-      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Stranger Things", "Le Fabuleux Destin d’Amélie Poulain", "Friends", "Interstellar"], "b": 1, "d": 1, "w": "Comptine d’un autre été, Yann Tiersen" },
-      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Pulp Fiction", "Retour vers le futur", "Le Parrain", "Les Dents de la mer"], "b": 0, "d": 1, "w": "Misirlou, Dick Dale" },
-      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Bon, la Brute et le Truand", "Pulp Fiction", "Retour vers le futur", "Interstellar"], "b": 3, "d": 1, "w": "Cornfield Chase, Hans Zimmer" },
+      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Stranger Things", "Le Fabuleux Destin d’Amélie Poulain", "Friends", "Interstellar"], "b": 1, "d": 1, "w": "Comptine d’un autre été, Yann Tiersen", "l": "https://open.spotify.com/track/14rZjW3RioG7WesZhYESso" },
+      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Pulp Fiction", "Retour vers le futur", "Le Parrain", "Les Dents de la mer"], "b": 0, "d": 1, "w": "Misirlou, Dick Dale", "l": "https://open.spotify.com/track/1hlT8E7Zk07UgTphcFJidJ" },
+      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Bon, la Brute et le Truand", "Pulp Fiction", "Retour vers le futur", "Interstellar"], "b": 3, "d": 1, "w": "Cornfield Chase, Hans Zimmer", "l": "https://open.spotify.com/track/6pWgRkpqVfxnj3WuIcJ7WP" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Fabuleux Destin d’Amélie Poulain", "Stranger Things", "Friends", "Gladiator"], "b": 3, "d": 1, "w": "Now We Are Free, Hans Zimmer" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Pulp Fiction", "Le Bon, la Brute et le Truand", "Retour vers le futur", "Le Parrain"], "b": 1, "d": 1, "w": "The Good, the Bad and the Ugly, Ennio Morricone" },
-      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Stranger Things", "Friends", "Interstellar", "Le Bon, la Brute et le Truand"], "b": 0, "d": 1, "w": "Stranger Things Theme, Kyle Dixon Michael Stein" },
+      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Stranger Things", "Friends", "Interstellar", "Le Bon, la Brute et le Truand"], "b": 0, "d": 1, "w": "Stranger Things Theme, Kyle Dixon Michael Stein", "l": "https://open.spotify.com/track/0kwuKfWntoGh0EWyYb7Mpf" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Les Dents de la mer", "Gladiator", "Le Fabuleux Destin d’Amélie Poulain", "Stranger Things"], "b": 0, "d": 1, "w": "Jaws Main Title, John Williams" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Les Dents de la mer", "Gladiator", "Le Parrain", "Le Fabuleux Destin d’Amélie Poulain"], "b": 2, "d": 1, "w": "The Godfather Love Theme, Nino Rota" },
       { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Le Parrain", "Les Dents de la mer", "Retour vers le futur", "Gladiator"], "b": 2, "d": 1, "w": "Back to the Future Theme, Alan Silvestri" },
-      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Interstellar", "Le Bon, la Brute et le Truand", "Friends", "Pulp Fiction"], "b": 2, "d": 1, "w": "I’ll Be There for You, The Rembrandts" }
+      { "t": "De quel film ou de quelle série vient cette musique ?", "o": ["Interstellar", "Le Bon, la Brute et le Truand", "Friends", "Pulp Fiction"], "b": 2, "d": 1, "w": "I’ll Be There for You, The Rembrandts", "l": "https://open.spotify.com/track/15tHagkk8z306XkyOHqiip" }
     ] },
     { "id": "t28", "nom": "Blind test Noël", "q": [
       { "t": "Quel est cet air ?", "o": ["Mon beau sapin", "Les anges dans nos campagnes", "Ce n’est qu’un au revoir", "Vive le vent"], "b": 3, "d": 0, "m": "190 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2" },
@@ -15338,6 +15582,226 @@ var mqtt = (() => {
       { "t": "Quel est cet air ?", "o": ["Alouette, gentille alouette", "Korobeïniki, l’air de « Tetris »", "Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre"], "b": 1, "d": 0, "m": "145 E5 B4:.5 C5:.5 D5 C5:.5 B4:.5 A4 A4:.5 C5:.5 E5 D5:.5 C5:.5 B4:1.5 C5:.5 D5 E5 C5 A4 A4:2" },
       { "t": "Quel est cet air ?", "o": ["La Cucaracha", "Korobeïniki, l’air de « Tetris »", "Alouette, gentille alouette", "Amazing Grace"], "b": 3, "d": 0, "m": "95 C4 F4:2 A4:.5 F4:.5 A4:2 G4 F4:2 D4 C4:2 C4 F4:2 A4:.5 F4:.5 A4:2 G4 C5:5" },
       { "t": "Quel est cet air ?", "o": ["Le french cancan (Offenbach)", "Malbrough s’en va-t-en guerre", "Ah ! vous dirai-je, maman", "God Save the King"], "b": 0, "d": 0, "m": "150 C4:2 D4:.5 F4:.5 E4:.5 D4:.5 G4 G4 G4:.5 A4:.5 E4:.5 F4:.5 D4 D4 D4:.5 F4:.5 E4:.5 D4:.5 C4:.5 C5:.5 B4:.5 A4:.5 G4:.5 F4:.5 E4:.5 D4:.5" }
+    ] },
+    { "id": "t30", "nom": "Corps humain", "q": [
+      { "t": "Combien de doigts a une main humaine ?", "o": ["4", "5", "6", "10"], "b": 1, "d": 0 },
+      { "t": "Quel organe fait circuler le sang ?", "o": ["Le poumon", "Le foie", "Le rein", "Le cœur"], "b": 3, "d": 0 },
+      { "t": "Avec quel organe respire-t-on ?", "o": ["Les poumons", "La rate", "L’estomac", "Les reins"], "b": 0, "d": 0 },
+      { "t": "Où se trouve la rétine ?", "o": ["Dans l’oreille", "Dans le nez", "Dans l’œil", "Dans le genou"], "b": 2, "d": 0 },
+      { "t": "Quel est le plus grand organe du corps humain ?", "o": ["Le foie", "La peau", "L’intestin", "Le cerveau"], "b": 1, "d": 0 },
+      { "t": "Quel os protège le cerveau ?", "o": ["Le crâne", "Le bassin", "La rotule", "Le sternum"], "b": 0, "d": 0 },
+      { "t": "Combien de sens compte-t-on traditionnellement ?", "o": ["3", "4", "5", "7"], "b": 2, "d": 0 },
+      { "t": "De quelle couleur sont les globules qui transportent l’oxygène ?", "o": ["Bleus", "Rouges", "Jaunes", "Blancs"], "b": 1, "d": 0 },
+      { "t": "Quelle articulation relie la cuisse à la jambe ?", "o": ["La cheville", "Le coude", "La hanche", "Le genou"], "b": 3, "d": 0 },
+      { "t": "Comment appelle-t-on les premières dents des enfants ?", "o": ["Les canines", "Les dents de sagesse", "Les dents de lait", "Les prémolaires"], "b": 2, "d": 0 },
+      { "t": "Où se trouvent le marteau et l’enclume, deux osselets ?", "o": ["Dans le pied", "Dans le nez", "Dans l’oreille", "Dans la main"], "b": 2, "d": 1 },
+      { "t": "Comment s’appelle le plus petit os du corps humain ?", "o": ["L’étrier", "L’enclume", "Le marteau", "La rotule"], "b": 0, "d": 1 },
+      { "t": "Quel muscle sépare le thorax de l’abdomen ?", "o": ["Le deltoïde", "Le trapèze", "Le biceps", "Le diaphragme"], "b": 3, "d": 1 },
+      { "t": "Combien de vertèbres cervicales a un être humain ?", "o": ["5", "7", "9", "12"], "b": 1, "d": 1 },
+      { "t": "Quelle glande est surnommée la glande maîtresse ?", "o": ["La surrénale", "L’hypophyse", "Le thymus", "La thyroïde"], "b": 1, "d": 1 },
+      { "t": "Quel organe stocke la bile ?", "o": ["La vésicule biliaire", "L’estomac", "La rate", "Le pancréas"], "b": 0, "d": 1 },
+      { "t": "Quel groupe sanguin est appelé donneur universel de globules rouges ?", "o": ["AB positif", "O négatif", "B négatif", "A positif"], "b": 1, "d": 1 },
+      { "t": "Quelle partie du cerveau contrôle surtout l’équilibre ?", "o": ["L’hippocampe", "Le lobe frontal", "Le thalamus", "Le cervelet"], "b": 3, "d": 1 },
+      { "t": "Comment s’appelle l’os de la cuisse ?", "o": ["Le péroné", "Le tibia", "Le fémur", "L’humérus"], "b": 2, "d": 1 },
+      { "t": "Quel pigment donne sa couleur à la peau ?", "o": ["L’hémoglobine", "Le collagène", "La kératine", "La mélanine"], "b": 3, "d": 1 }
+    ] },
+    { "id": "t31", "nom": "Football", "q": [
+      { "t": "Combien de joueurs par équipe commencent un match de football ?", "o": ["9", "10", "11", "12"], "b": 2, "d": 0 },
+      { "t": "Quel pays a gagné la Coupe du monde masculine 1998 ?", "o": ["L’Italie", "Le Brésil", "La France", "L’Allemagne"], "b": 2, "d": 0 },
+      { "t": "Quel carton entraîne l’expulsion immédiate ?", "o": ["Le bleu", "Le rouge", "Le vert", "Le jaune"], "b": 1, "d": 0 },
+      { "t": "Dans quel club parisien ont joué Mbappé, Neymar et Messi ensemble ?", "o": ["Le Racing", "Le Red Star", "Le Paris FC", "Le Paris Saint-Germain"], "b": 3, "d": 0 },
+      { "t": "Qui a marqué deux buts de la tête en finale du Mondial 1998 ?", "o": ["Zinédine Zidane", "Thierry Henry", "Emmanuel Petit", "David Trezeguet"], "b": 0, "d": 0 },
+      { "t": "Combien de temps dure un match sans prolongation ni arrêts de jeu ?", "o": ["60 minutes", "80 minutes", "90 minutes", "120 minutes"], "b": 2, "d": 0 },
+      { "t": "De quel pays vient Cristiano Ronaldo ?", "o": ["Le Brésil", "L’Italie", "L’Espagne", "Le Portugal"], "b": 3, "d": 0 },
+      { "t": "De quel pays vient Lionel Messi ?", "o": ["La Colombie", "L’Argentine", "L’Uruguay", "Le Brésil"], "b": 1, "d": 0 },
+      { "t": "Quel club joue au stade Vélodrome ?", "o": ["L’Olympique de Marseille", "L’AS Monaco", "Le LOSC", "L’Olympique lyonnais"], "b": 0, "d": 0 },
+      { "t": "Qui peut toucher le ballon avec les mains dans sa surface ?", "o": ["Le défenseur", "Le capitaine", "Le gardien", "L’avant-centre"], "b": 2, "d": 0 },
+      { "t": "Quel pays a gagné la Coupe du monde masculine 2022 ?", "o": ["La France", "L’Argentine", "Le Maroc", "La Croatie"], "b": 1, "d": 1 },
+      { "t": "Quel club a gagné la première Ligue des champions remportée par un club français, en 1993 ?", "o": ["L’Olympique de Marseille", "L’AS Monaco", "Le Paris Saint-Germain", "L’AS Saint-Étienne"], "b": 0, "d": 1 },
+      { "t": "Quel gardien est surnommé l’Araignée noire ?", "o": ["Gordon Banks", "Sepp Maier", "Lev Yachine", "Dino Zoff"], "b": 2, "d": 1 },
+      { "t": "Combien de Ballons d’or Michel Platini a-t-il gagnés ?", "o": ["1", "2", "3", "4"], "b": 2, "d": 1 },
+      { "t": "Dans quel stade joue le FC Barcelone historiquement ?", "o": ["Anfield", "San Siro", "Santiago Bernabéu", "Le Camp Nou"], "b": 3, "d": 1 },
+      { "t": "Qui a marqué le but surnommé la « main de Dieu » ?", "o": ["Pelé", "Gerd Müller", "Thierry Henry", "Diego Maradona"], "b": 3, "d": 1 },
+      { "t": "Quel joueur a donné son nom à un penalty tiré en douceur au centre ?", "o": ["Panenka", "Beckenbauer", "Cruyff", "Puskás"], "b": 0, "d": 1 },
+      { "t": "Quel pays a gagné l’Euro masculin 2004 par surprise ?", "o": ["Le Danemark", "La Grèce", "Le Portugal", "La République tchèque"], "b": 1, "d": 1 },
+      { "t": "Quel club anglais est surnommé les « Red Devils » ?", "o": ["Liverpool", "Chelsea", "Manchester United", "Arsenal"], "b": 2, "d": 1 },
+      { "t": "Où a eu lieu la Coupe du monde masculine 2010 ?", "o": ["Au Japon et en Corée", "En Afrique du Sud", "Au Brésil", "En Allemagne"], "b": 1, "d": 1 }
+    ] },
+    { "id": "t32", "nom": "Voitures et transports", "q": [
+      { "t": "Combien de roues a un tricycle ?", "o": ["2", "3", "4", "6"], "b": 1, "d": 0 },
+      { "t": "Quelle marque fabrique la 2 CV ?", "o": ["Citroën", "Peugeot", "Renault", "Simca"], "b": 0, "d": 0 },
+      { "t": "De quel pays vient Toyota ?", "o": ["La Chine", "L’Allemagne", "La Corée du Sud", "Le Japon"], "b": 3, "d": 0 },
+      { "t": "De quel pays vient Volvo ?", "o": ["Le Danemark", "La Suède", "L’Allemagne", "La Norvège"], "b": 1, "d": 0 },
+      { "t": "Quel train français roule à plus de 300 km/h ?", "o": ["L’Orient-Express", "Le TER", "Le TGV", "Le RER"], "b": 2, "d": 0 },
+      { "t": "Quel paquebot a coulé en 1912 après avoir heurté un iceberg ?", "o": ["Le France", "Le Normandie", "Le Lusitania", "Le Titanic"], "b": 3, "d": 0 },
+      { "t": "Quel tunnel relie la France à l’Angleterre ?", "o": ["Le tunnel du Mont-Blanc", "Le tunnel du Saint-Gothard", "Le tunnel sous la Manche", "Le tunnel du Fréjus"], "b": 2, "d": 0 },
+      { "t": "Quelle pédale se trouve à droite dans une voiture ?", "o": ["L’embrayage", "L’accélérateur", "Le frein", "Le clignotant"], "b": 1, "d": 0 },
+      { "t": "Que signifie un feu rouge ?", "o": ["L’arrêt obligatoire", "La fin de limitation", "Le passage libre", "La priorité"], "b": 0, "d": 0 },
+      { "t": "Quel engin décolle à la verticale grâce à son rotor ?", "o": ["Le planeur", "L’hélicoptère", "Le deltaplane", "La montgolfière"], "b": 1, "d": 0 },
+      { "t": "Quel avion supersonique reliait Paris à New York ?", "o": ["La Caravelle", "Le Boeing 747", "L’Airbus A380", "Le Concorde"], "b": 3, "d": 1 },
+      { "t": "En quelle année le tunnel sous la Manche a-t-il été inauguré ?", "o": ["1986", "1990", "1994", "2000"], "b": 2, "d": 1 },
+      { "t": "Quelle marque a créé la 911 ?", "o": ["Porsche", "Jaguar", "Audi", "Ferrari"], "b": 0, "d": 1 },
+      { "t": "Quel industriel a produit la Ford T en grande série ?", "o": ["Louis Renault", "Ferdinand Porsche", "Henry Ford", "Karl Benz"], "b": 2, "d": 1 },
+      { "t": "Quel pilote français a traversé la Manche en avion en 1909 ?", "o": ["Louis Blériot", "Jean Mermoz", "Roland Garros", "Clément Ader"], "b": 0, "d": 1 },
+      { "t": "Quelle marque italienne fabrique la Vespa ?", "o": ["Ducati", "Piaggio", "Aprilia", "Fiat"], "b": 1, "d": 1 },
+      { "t": "Quel pilote de F1 détient 7 titres mondiaux avec Lewis Hamilton ?", "o": ["Sebastian Vettel", "Alain Prost", "Ayrton Senna", "Michael Schumacher"], "b": 3, "d": 1 },
+      { "t": "Quelle ligne de métro est la première ouverte à Paris, en 1900 ?", "o": ["La ligne 4", "La ligne 6", "La ligne 1", "La ligne 14"], "b": 2, "d": 1 },
+      { "t": "Que mesure un nœud en navigation ?", "o": ["Le poids", "La vitesse", "La profondeur", "La distance"], "b": 1, "d": 1 },
+      { "t": "Quelle voiture a pour surnom « Coccinelle » ?", "o": ["La Volkswagen Type 1", "La Fiat 500", "La Mini", "La Renault 4"], "b": 0, "d": 1 }
+    ] },
+    { "id": "t33", "nom": "Capitales et drapeaux", "q": [
+      { "t": "Quelle est la capitale de l’Espagne ?", "o": ["Madrid", "Séville", "Valence", "Barcelone"], "b": 0, "d": 0 },
+      { "t": "Quelle est la capitale de l’Allemagne ?", "o": ["Francfort", "Berlin", "Hambourg", "Munich"], "b": 1, "d": 0 },
+      { "t": "Quelle est la capitale du Japon ?", "o": ["Osaka", "Hiroshima", "Tokyo", "Kyoto"], "b": 2, "d": 0 },
+      { "t": "Quelle est la capitale du Maroc ?", "o": ["Casablanca", "Fès", "Marrakech", "Rabat"], "b": 3, "d": 0 },
+      { "t": "Quelle feuille figure sur le drapeau du Canada ?", "o": ["Une feuille de chêne", "Une feuille d’érable", "Un trèfle", "Une feuille de vigne"], "b": 1, "d": 0 },
+      { "t": "Quel pays a un drapeau blanc avec un disque rouge ?", "o": ["La Pologne", "La Suisse", "Le Japon", "Le Danemark"], "b": 2, "d": 0 },
+      { "t": "Quel pays a un drapeau rouge avec une croix blanche carrée au centre ?", "o": ["La Suisse", "La Géorgie", "L’Angleterre", "Le Danemark"], "b": 0, "d": 0 },
+      { "t": "Quelles sont les couleurs du drapeau italien ?", "o": ["Bleu, blanc, rouge", "Noir, rouge, jaune", "Vert, blanc, orange", "Vert, blanc, rouge"], "b": 3, "d": 0 },
+      { "t": "Quelle est la capitale des États-Unis ?", "o": ["Los Angeles", "Chicago", "New York", "Washington"], "b": 3, "d": 0 },
+      { "t": "Quelle est la capitale de la Grèce ?", "o": ["Sparte", "Athènes", "Patras", "Thessalonique"], "b": 1, "d": 0 },
+      { "t": "Quelle est la capitale de la Suisse, siège du gouvernement ?", "o": ["Zurich", "Lausanne", "Berne", "Genève"], "b": 2, "d": 1 },
+      { "t": "Quelle est la capitale du Vietnam ?", "o": ["Hanoï", "Da Nang", "Hô Chi Minh-Ville", "Hué"], "b": 0, "d": 1 },
+      { "t": "Combien d’étoiles compte le drapeau des États-Unis ?", "o": ["48", "50", "51", "52"], "b": 1, "d": 1 },
+      { "t": "Quel pays a un cèdre sur son drapeau ?", "o": ["Chypre", "La Syrie", "Israël", "Le Liban"], "b": 3, "d": 1 },
+      { "t": "Quelle est la capitale du Sénégal ?", "o": ["Dakar", "Conakry", "Bamako", "Abidjan"], "b": 0, "d": 1 },
+      { "t": "Quel est le seul pays dont le drapeau n’a pas quatre côtés ?", "o": ["Le Qatar", "Le Vatican", "Le Népal", "Le Bhoutan"], "b": 2, "d": 1 },
+      { "t": "Quelle est la capitale de l’Islande ?", "o": ["Akureyri", "Reykjavik", "Nuuk", "Oslo"], "b": 1, "d": 1 },
+      { "t": "Quelle est la capitale de la Colombie ?", "o": ["Bogota", "Quito", "Lima", "Medellín"], "b": 0, "d": 1 },
+      { "t": "Quel animal figure sur le drapeau de l’Albanie ?", "o": ["Un lion", "Un dragon", "Un cheval", "Un aigle à deux têtes"], "b": 3, "d": 1 },
+      { "t": "Quelle est la capitale de la Hongrie ?", "o": ["Bucarest", "Belgrade", "Budapest", "Sofia"], "b": 2, "d": 1 }
+    ] },
+    { "id": "t34", "nom": "Inventions et découvertes", "q": [
+      { "t": "Qui a perfectionné et commercialisé l’ampoule électrique à filament ?", "o": ["Isaac Newton", "Albert Einstein", "Louis Pasteur", "Thomas Edison"], "b": 3, "d": 0 },
+      { "t": "Quels frères ont organisé une célèbre projection de cinéma payante en 1895 ?", "o": ["Les frères Lumière", "Les frères Montgolfier", "Les frères Grimm", "Les frères Wright"], "b": 0, "d": 0 },
+      { "t": "Quels frères ont fait voler un avion motorisé en 1903 ?", "o": ["Les frères Lumière", "Les frères Michelin", "Les frères Wright", "Les frères Montgolfier"], "b": 2, "d": 0 },
+      { "t": "Qui a mis au point le vaccin contre la rage ?", "o": ["Marie Curie", "Louis Pasteur", "Alexander Fleming", "Claude Bernard"], "b": 1, "d": 0 },
+      { "t": "Quel fruit est associé à la découverte de la gravité par Newton ?", "o": ["Une prune", "Une orange", "Une poire", "Une pomme"], "b": 3, "d": 0 },
+      { "t": "Quel appareil Alexander Graham Bell a-t-il fait breveter en 1876 ?", "o": ["La radio", "Le téléphone", "La télévision", "Le télégraphe"], "b": 1, "d": 0 },
+      { "t": "Qu’ont inventé les frères Montgolfier ?", "o": ["La montgolfière", "Le parachute", "Le planeur", "Le sous-marin"], "b": 0, "d": 0 },
+      { "t": "Quel code utilise des points et des traits ?", "o": ["Le braille", "Le code-barres", "Le morse", "Le binaire"], "b": 2, "d": 0 },
+      { "t": "Quelle écriture en relief permet aux aveugles de lire ?", "o": ["Le braille", "La sténo", "Le morse", "Le cunéiforme"], "b": 0, "d": 0 },
+      { "t": "Dans quel pays la poudre à canon a-t-elle été inventée ?", "o": ["L’Égypte", "La Chine", "La France", "L’Italie"], "b": 1, "d": 0 },
+      { "t": "Qui a inventé la pile électrique ?", "o": ["Michael Faraday", "Nikola Tesla", "Alessandro Volta", "André-Marie Ampère"], "b": 2, "d": 1 },
+      { "t": "Qui a inventé la dynamite ?", "o": ["Antoine Lavoisier", "Robert Oppenheimer", "Dmitri Mendeleïev", "Alfred Nobel"], "b": 3, "d": 1 },
+      { "t": "Qui a publié le premier tableau périodique des éléments en 1869 ?", "o": ["Marie Curie", "Dmitri Mendeleïev", "John Dalton", "Antoine Lavoisier"], "b": 1, "d": 1 },
+      { "t": "Qui a découvert les rayons X ?", "o": ["Max Planck", "Pierre Curie", "Henri Becquerel", "Wilhelm Röntgen"], "b": 3, "d": 1 },
+      { "t": "Qui a proposé la théorie de l’évolution par sélection naturelle ?", "o": ["Charles Darwin", "Carl von Linné", "Georges Cuvier", "Gregor Mendel"], "b": 0, "d": 1 },
+      { "t": "Quel appareil de cuisine Percy Spencer a-t-il inventé ?", "o": ["Le lave-linge", "Le réfrigérateur", "Le four à micro-ondes", "Le grille-pain"], "b": 2, "d": 1 },
+      { "t": "Qui a inventé la machine à calculer appelée Pascaline ?", "o": ["Gottfried Leibniz", "René Descartes", "Blaise Pascal", "Pierre de Fermat"], "b": 2, "d": 1 },
+      { "t": "Quel Hongrois a donné son nom au stylo à bille ?", "o": ["Franz Liszt", "László Bíró", "Béla Bartók", "Ernő Rubik"], "b": 1, "d": 1 },
+      { "t": "De quelle plante George de Mestral s’est-il inspiré pour le Velcro ?", "o": ["L’ortie", "Le chardon bleu", "Le lierre", "La bardane"], "b": 3, "d": 1 },
+      { "t": "Qui a affirmé que la Terre tourne autour du Soleil dans un livre de 1543 ?", "o": ["Nicolas Copernic", "Galilée", "Tycho Brahe", "Johannes Kepler"], "b": 0, "d": 1 }
+    ] },
+    { "id": "t35", "nom": "Blind test rock", "sp": 1, "q": [
+      { "t": "Quel est ce titre ?", "o": ["In the End, Linkin Park", "Stairway to Heaven, Led Zeppelin", "The Final Countdown, Europe", "We Will Rock You, Queen"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2ELSVi4kwWOXgxiIC592tJ" },
+      { "t": "Quel est ce titre ?", "o": ["Highway to Hell, AC/DC", "Californication, Red Hot Chili Peppers", "We Will Rock You, Queen", "In the End, Linkin Park"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2zYzyRzz6pRmhPzyfMEC8s" },
+      { "t": "Quel est ce titre ?", "o": ["Seven Nation Army, The White Stripes", "Highway to Hell, AC/DC", "Californication, Red Hot Chili Peppers", "We Will Rock You, Queen"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3dPQuX8Gs42Y7b454ybpMR" },
+      { "t": "Quel est ce titre ?", "o": ["In the End, Linkin Park", "Stairway to Heaven, Led Zeppelin", "The Final Countdown, Europe", "Should I Stay or Should I Go, The Clash"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/60a0Rd6pjrkxjPbaKzXjfq" },
+      { "t": "Quel est ce titre ?", "o": ["Creep, Radiohead", "Seven Nation Army, The White Stripes", "Highway to Hell, AC/DC", "Hotel California, Eagles"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/40riOy7x9W7GXjyGp4pjAv" },
+      { "t": "Quel est ce titre ?", "o": ["The Final Countdown, Europe", "Should I Stay or Should I Go, The Clash", "Stairway to Heaven, Led Zeppelin", "Hotel California, Eagles"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5CQ30WqJwcep0pYcV4AMNc" },
+      { "t": "Quel est ce titre ?", "o": ["Should I Stay or Should I Go, The Clash", "Hotel California, Eagles", "The Final Countdown, Europe", "Creep, Radiohead"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3MrRksHupTVEQ7YbA0FsZK" },
+      { "t": "Quel est ce titre ?", "o": ["We Will Rock You, Queen", "Californication, Red Hot Chili Peppers", "In the End, Linkin Park", "Stairway to Heaven, Led Zeppelin"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/48UPSzbZjgc449aqz8bxox" },
+      { "t": "Quel est ce titre ?", "o": ["Hotel California, Eagles", "Creep, Radiohead", "Should I Stay or Should I Go, The Clash", "Seven Nation Army, The White Stripes"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/39shmbIHICJ2Wxnk1fPSdz" },
+      { "t": "Quel est ce titre ?", "o": ["Seven Nation Army, The White Stripes", "Creep, Radiohead", "Highway to Hell, AC/DC", "Californication, Red Hot Chili Peppers"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/70LcF31zb1H0PyJoS1Sx1r" },
+      { "t": "Quel est ce titre ?", "o": ["Heroes, David Bowie", "Song 2, Blur", "Blitzkrieg Bop, Ramones", "Paranoid, Black Sabbath"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3hwuHzRicnu6Ji9i1JLzor" },
+      { "t": "Quel est ce titre ?", "o": ["Song 2, Blur", "Blitzkrieg Bop, Ramones", "Chop Suey!, System of a Down", "All Along the Watchtower, Jimi Hendrix"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3GfOAdcoc3X5GPiiXmpBjK" },
+      { "t": "Quel est ce titre ?", "o": ["Basket Case, Green Day", "Take Me Out, Franz Ferdinand", "Killing in the Name, Rage Against the Machine", "Back in Black, AC/DC"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/20I8RduZC2PWMWTDCZuuAN" },
+      { "t": "Quel est ce titre ?", "o": ["Chop Suey!, System of a Down", "Blitzkrieg Bop, Ramones", "All Along the Watchtower, Jimi Hendrix", "Take Me Out, Franz Ferdinand"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/22ea9e9wspXjaR7qfqfsdS" },
+      { "t": "Quel est ce titre ?", "o": ["Take Me Out, Franz Ferdinand", "Basket Case, Green Day", "Killing in the Name, Rage Against the Machine", "All Along the Watchtower, Jimi Hendrix"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2aoo2jlRnM3A0NyLQqMN2f" },
+      { "t": "Quel est ce titre ?", "o": ["Killing in the Name, Rage Against the Machine", "Back in Black, AC/DC", "Basket Case, Green Day", "Paranoid, Black Sabbath"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6L89mwZXSOwYl76YXfX13s" },
+      { "t": "Quel est ce titre ?", "o": ["Back in Black, AC/DC", "Paranoid, Black Sabbath", "Heroes, David Bowie", "Song 2, Blur"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/08mG3Y1vljYA6bvDt4Wqkj" },
+      { "t": "Quel est ce titre ?", "o": ["All Along the Watchtower, Jimi Hendrix", "Take Me Out, Franz Ferdinand", "Chop Suey!, System of a Down", "Basket Case, Green Day"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2DlHlPMa4M17kufBvI2lEN" },
+      { "t": "Quel est ce titre ?", "o": ["Song 2, Blur", "Blitzkrieg Bop, Ramones", "Heroes, David Bowie", "Chop Suey!, System of a Down"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0WkxEasbtL1Z6KKxerPDtG" },
+      { "t": "Quel est ce titre ?", "o": ["Killing in the Name, Rage Against the Machine", "Back in Black, AC/DC", "Paranoid, Black Sabbath", "Heroes, David Bowie"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/59WN2psjkt1tyaxjspN8fp" }
+    ] },
+    { "id": "t36", "nom": "Blind test disco et funk", "sp": 1, "q": [
+      { "t": "Quel est ce titre ?", "o": ["It’s Raining Men, The Weather Girls", "Don’t Stop ’Til You Get Enough, Michael Jackson", "We Are Family, Sister Sledge", "September, Earth, Wind & Fire"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2grjqo0Frpf2okIBiifQKs" },
+      { "t": "Quel est ce titre ?", "o": ["Blame It on the Boogie, The Jacksons", "Daddy Cool, Boney M.", "Le Freak, Chic", "Boogie Wonderland, Earth, Wind & Fire"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/4qL9VYPB4XwJKAOq4xn2Mh" },
+      { "t": "Quel est ce titre ?", "o": ["Daddy Cool, Boney M.", "Boogie Wonderland, Earth, Wind & Fire", "Born to Be Alive, Patrick Hernandez", "September, Earth, Wind & Fire"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3WMbD1OyfKuwWDWMNbPQ4g" },
+      { "t": "Quel est ce titre ?", "o": ["September, Earth, Wind & Fire", "It’s Raining Men, The Weather Girls", "Don’t Stop ’Til You Get Enough, Michael Jackson", "Born to Be Alive, Patrick Hernandez"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3XIEWK1V9n25PS9Vb6axj5" },
+      { "t": "Quel est ce titre ?", "o": ["We Are Family, Sister Sledge", "Rasputin, Boney M.", "Le Freak, Chic", "Blame It on the Boogie, The Jacksons"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3IQFZgYuTXP1ukus0z77ol" },
+      { "t": "Quel est ce titre ?", "o": ["Rasputin, Boney M.", "Le Freak, Chic", "Blame It on the Boogie, The Jacksons", "Daddy Cool, Boney M."], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5lWSa1rmuSL6OBPOnkAqoa" },
+      { "t": "Quel est ce titre ?", "o": ["Don’t Stop ’Til You Get Enough, Michael Jackson", "It’s Raining Men, The Weather Girls", "We Are Family, Sister Sledge", "Rasputin, Boney M."], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2IvetNzSZMH5gwjInoyr18" },
+      { "t": "Quel est ce titre ?", "o": ["We Are Family, Sister Sledge", "Rasputin, Boney M.", "Don’t Stop ’Til You Get Enough, Michael Jackson", "Le Freak, Chic"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/46eu3SBuFCXWsPT39Yg3tJ" },
+      { "t": "Quel est ce titre ?", "o": ["Born to Be Alive, Patrick Hernandez", "Boogie Wonderland, Earth, Wind & Fire", "September, Earth, Wind & Fire", "It’s Raining Men, The Weather Girls"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6ztstiyZL6FXzh4aG46ZPD" },
+      { "t": "Quel est ce titre ?", "o": ["Daddy Cool, Boney M.", "Boogie Wonderland, Earth, Wind & Fire", "Blame It on the Boogie, The Jacksons", "Born to Be Alive, Patrick Hernandez"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3qI94hINNNeb4S7xQi18lS" },
+      { "t": "Quel est ce titre ?", "o": ["Good Times, Chic", "Give Me the Night, George Benson", "Disco Inferno, The Trammps", "Let’s Groove, Earth, Wind & Fire"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/5jUA1njy3h6ynHLvPdEVHt" },
+      { "t": "Quel est ce titre ?", "o": ["Give Me the Night, George Benson", "Let’s Groove, Earth, Wind & Fire", "Shame, Evelyn « Champagne » King", "Can You Feel It, The Jacksons"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/5gaUkg5JNk8c4mr2jnpX8H" },
+      { "t": "Quel est ce titre ?", "o": ["Got to Be Real, Cheryl Lynn", "Play That Funky Music, Wild Cherry", "Lost in Music, Sister Sledge", "Disco Inferno, The Trammps"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/5uuJruktM9fMdN9Va0DUMl" },
+      { "t": "Quel est ce titre ?", "o": ["Lost in Music, Sister Sledge", "Disco Inferno, The Trammps", "Good Times, Chic", "Got to Be Real, Cheryl Lynn"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/58r4JuwHhXLAkttkaUZfLw" },
+      { "t": "Quel est ce titre ?", "o": ["Ain’t No Stoppin’ Us Now, McFadden & Whitehead", "Play That Funky Music, Wild Cherry", "Got to Be Real, Cheryl Lynn", "Lost in Music, Sister Sledge"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4Ymk3pqpkGx19gyxxUj5LK" },
+      { "t": "Quel est ce titre ?", "o": ["Good Times, Chic", "Give Me the Night, George Benson", "Let’s Groove, Earth, Wind & Fire", "Shame, Evelyn « Champagne » King"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0G3fbPbE1vGeABDEZF0jeG" },
+      { "t": "Quel est ce titre ?", "o": ["Disco Inferno, The Trammps", "Good Times, Chic", "Lost in Music, Sister Sledge", "Give Me the Night, George Benson"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/47eSFHsPDVJwssTTG62Af3" },
+      { "t": "Quel est ce titre ?", "o": ["Shame, Evelyn « Champagne » King", "Can You Feel It, The Jacksons", "Let’s Groove, Earth, Wind & Fire", "Ain’t No Stoppin’ Us Now, McFadden & Whitehead"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3koCCeSaVUyrRo3N2gHrd8" },
+      { "t": "Quel est ce titre ?", "o": ["Ain’t No Stoppin’ Us Now, McFadden & Whitehead", "Play That Funky Music, Wild Cherry", "Got to Be Real, Cheryl Lynn", "Can You Feel It, The Jacksons"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0RAiBUgOC5pgFUHsldtix3" },
+      { "t": "Quel est ce titre ?", "o": ["Can You Feel It, The Jacksons", "Shame, Evelyn « Champagne » King", "Ain’t No Stoppin’ Us Now, McFadden & Whitehead", "Play That Funky Music, Wild Cherry"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2lKRE5CbFx6J4w1ZGsfqVp" }
+    ] },
+    { "id": "t37", "nom": "Blind test électro et dance", "sp": 1, "q": [
+      { "t": "Quel est ce titre ?", "o": ["Around the World, Daft Punk", "Barbra Streisand, Duck Sauce", "One More Time, Daft Punk", "Memories, David Guetta et Kid Cudi"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0DiWol3AO6WpXZgp0goxAV" },
+      { "t": "Quel est ce titre ?", "o": ["Titanium, David Guetta et Sia", "Sandstorm, Darude", "Satisfaction, Benny Benassi", "Infinity 2008, Guru Josh Project"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0TDLuuLlV54CkRRUOahJb4" },
+      { "t": "Quel est ce titre ?", "o": ["Infinity 2008, Guru Josh Project", "D.A.N.C.E., Justice", "Satisfaction, Benny Benassi", "Animals, Martin Garrix"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2mRNUz2RbAFf0AkPeQWelt" },
+      { "t": "Quel est ce titre ?", "o": ["Satisfaction, Benny Benassi", "Sandstorm, Darude", "Infinity 2008, Guru Josh Project", "D.A.N.C.E., Justice"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6Sy9BUbgFse0n0LPA5lwy5" },
+      { "t": "Quel est ce titre ?", "o": ["Around the World, Daft Punk", "Barbra Streisand, Duck Sauce", "Memories, David Guetta et Kid Cudi", "Titanium, David Guetta et Sia"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/1pKYYY0dkg23sQQXi0Q5zN" },
+      { "t": "Quel est ce titre ?", "o": ["Memories, David Guetta et Kid Cudi", "Titanium, David Guetta et Sia", "Sandstorm, Darude", "Barbra Streisand, Duck Sauce"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/1tQCOdjHZAv7wlKaV54QsQ" },
+      { "t": "Quel est ce titre ?", "o": ["Animals, Martin Garrix", "One More Time, Daft Punk", "D.A.N.C.E., Justice", "Around the World, Daft Punk"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/33yAEqzKXexYM3WlOYtTfQ" },
+      { "t": "Quel est ce titre ?", "o": ["Animals, Martin Garrix", "One More Time, Daft Punk", "Around the World, Daft Punk", "Barbra Streisand, Duck Sauce"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0A9mHc7oYUoCECqByV8cQR" },
+      { "t": "Quel est ce titre ?", "o": ["Titanium, David Guetta et Sia", "Sandstorm, Darude", "Satisfaction, Benny Benassi", "Memories, David Guetta et Kid Cudi"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7fLzbEOBOae9lUnOwr7Tse" },
+      { "t": "Quel est ce titre ?", "o": ["D.A.N.C.E., Justice", "Infinity 2008, Guru Josh Project", "Animals, Martin Garrix", "One More Time, Daft Punk"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3aQz0z86zrKjd1mcZlonxE" },
+      { "t": "Quel est ce titre ?", "o": ["Call on Me, Eric Prydz", "Breathe, The Prodigy", "Another Chance, Roger Sanchez", "Insomnia, Faithless"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3XTefle3zvDkjgS1Fiq14A" },
+      { "t": "Quel est ce titre ?", "o": ["Sunchyme, Dario G", "Show Me Love, Robin S", "Midnight City, M83", "Children, Robert Miles"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6DbquFgIIfzZq2sxesLjwU" },
+      { "t": "Quel est ce titre ?", "o": ["Children, Robert Miles", "Sunchyme, Dario G", "The Rockafeller Skank, Fatboy Slim", "Show Me Love, Robin S"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/5AgCO3dc2kuSicCsw09YCA" },
+      { "t": "Quel est ce titre ?", "o": ["Another Chance, Roger Sanchez", "Breathe, The Prodigy", "The Rockafeller Skank, Fatboy Slim", "Children, Robert Miles"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0Ja4hLKiUSw01E01pJ1yGr" },
+      { "t": "Quel est ce titre ?", "o": ["Flat Beat, Mr. Oizo", "Midnight City, M83", "Insomnia, Faithless", "Call on Me, Eric Prydz"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6GyFP1nfCDB8lbD2bG0Hq9" },
+      { "t": "Quel est ce titre ?", "o": ["Show Me Love, Robin S", "Midnight City, M83", "Flat Beat, Mr. Oizo", "Insomnia, Faithless"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4t0UsYzmmmZRMTWn77jiGF" },
+      { "t": "Quel est ce titre ?", "o": ["Flat Beat, Mr. Oizo", "Insomnia, Faithless", "Call on Me, Eric Prydz", "Breathe, The Prodigy"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/7GP1ZmPGH1puBliT9S6Fi5" },
+      { "t": "Quel est ce titre ?", "o": ["Another Chance, Roger Sanchez", "The Rockafeller Skank, Fatboy Slim", "Children, Robert Miles", "Sunchyme, Dario G"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4FiMWG04vBuuwTzkt6R861" },
+      { "t": "Quel est ce titre ?", "o": ["Breathe, The Prodigy", "Another Chance, Roger Sanchez", "Call on Me, Eric Prydz", "The Rockafeller Skank, Fatboy Slim"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1As4KC3YYpu89aBt7EqL2m" },
+      { "t": "Quel est ce titre ?", "o": ["Show Me Love, Robin S", "Midnight City, M83", "Sunchyme, Dario G", "Flat Beat, Mr. Oizo"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/41AYCzvMGOdYusD7tXriDI" }
+    ] },
+    { "id": "t38", "nom": "Blind test variété française", "sp": 1, "q": [
+      { "t": "Quel est ce titre ?", "o": ["On s’attache, Christophe Maé", "Pour que tu m’aimes encore, Céline Dion", "L’Été indien, Joe Dassin", "Je l’aime à mourir, Francis Cabrel"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2XK2R8ElT2woHH2tfn6PgJ" },
+      { "t": "Quel est ce titre ?", "o": ["Pour que tu m’aimes encore, Céline Dion", "L’Été indien, Joe Dassin", "Dernière danse, Kyo", "Je marche seul, Jean-Jacques Goldman"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2hwHPUMNlR8WfCGOwBYco0" },
+      { "t": "Quel est ce titre ?", "o": ["Envole-moi, Jean-Jacques Goldman", "Ella, elle l’a, France Gall", "Siffler sur la colline, Joe Dassin", "Je l’aime à mourir, Francis Cabrel"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3XM3TD08DSAzl84yasWP1x" },
+      { "t": "Quel est ce titre ?", "o": ["Ella, elle l’a, France Gall", "Envole-moi, Jean-Jacques Goldman", "Siffler sur la colline, Joe Dassin", "J’ai demandé à la lune, Indochine"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2QSAj76Ba6aMFX9RlXdUdO" },
+      { "t": "Quel est ce titre ?", "o": ["J’ai demandé à la lune, Indochine", "Ella, elle l’a, France Gall", "Je marche seul, Jean-Jacques Goldman", "Envole-moi, Jean-Jacques Goldman"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/75rMuRwVOUQ6pyVJsUOY5C" },
+      { "t": "Quel est ce titre ?", "o": ["Je marche seul, Jean-Jacques Goldman", "Dernière danse, Kyo", "J’ai demandé à la lune, Indochine", "Ella, elle l’a, France Gall"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7mNErWes3YegbRLgZuILl5" },
+      { "t": "Quel est ce titre ?", "o": ["On s’attache, Christophe Maé", "Pour que tu m’aimes encore, Céline Dion", "L’Été indien, Joe Dassin", "Dernière danse, Kyo"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/4E8hgGDOwG5CpiEke6qZMT" },
+      { "t": "Quel est ce titre ?", "o": ["Dernière danse, Kyo", "Je marche seul, Jean-Jacques Goldman", "L’Été indien, Joe Dassin", "J’ai demandé à la lune, Indochine"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7BNeFchpHDCWYSUV4hfU89" },
+      { "t": "Quel est ce titre ?", "o": ["Je l’aime à mourir, Francis Cabrel", "On s’attache, Christophe Maé", "Siffler sur la colline, Joe Dassin", "Pour que tu m’aimes encore, Céline Dion"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3gvUS6JaXzbXNihHQlRWBW" },
+      { "t": "Quel est ce titre ?", "o": ["Envole-moi, Jean-Jacques Goldman", "Siffler sur la colline, Joe Dassin", "Je l’aime à mourir, Francis Cabrel", "On s’attache, Christophe Maé"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/0DVC2pMTkDmkoAW3XyIdYe" },
+      { "t": "Quel est ce titre ?", "o": ["Casser la voix, Patrick Bruel", "Je m’en vais, Vianney", "La Groupie du pianiste, Michel Berger", "Magnolias for Ever, Claude François"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6GKfnB8wQhmCqsHmgDAkN4" },
+      { "t": "Quel est ce titre ?", "o": ["Ça c’est vraiment toi, Téléphone", "Caravane, Raphael", "Casser la voix, Patrick Bruel", "Je m’en vais, Vianney"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/7hniQwujjTc2YdM0nj2Ncu" },
+      { "t": "Quel est ce titre ?", "o": ["Magnolias for Ever, Claude François", "La Corrida, Francis Cabrel", "La Groupie du pianiste, Michel Berger", "Cosmo, Soprano"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6wKjE3MUATWp50BP22ENR1" },
+      { "t": "Quel est ce titre ?", "o": ["Ça c’est vraiment toi, Téléphone", "Hey Oh, Tragédie", "Caravane, Raphael", "Casser la voix, Patrick Bruel"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/15RB3lFt2Mhc16m5fTTYkh" },
+      { "t": "Quel est ce titre ?", "o": ["La Groupie du pianiste, Michel Berger", "Magnolias for Ever, Claude François", "La Corrida, Francis Cabrel", "Je m’en vais, Vianney"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6cZDf3mpynxrZbnx95j0tp" },
+      { "t": "Quel est ce titre ?", "o": ["Évidemment, France Gall", "Hey Oh, Tragédie", "Ça c’est vraiment toi, Téléphone", "Cosmo, Soprano"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2a7Sqh8bpbabVWlY2jRET9" },
+      { "t": "Quel est ce titre ?", "o": ["Casser la voix, Patrick Bruel", "Caravane, Raphael", "Je m’en vais, Vianney", "La Groupie du pianiste, Michel Berger"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2UXjdnCvgGGIXLrAwCVVQT" },
+      { "t": "Quel est ce titre ?", "o": ["Magnolias for Ever, Claude François", "La Corrida, Francis Cabrel", "Cosmo, Soprano", "Évidemment, France Gall"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1zcFnMc6ULvzH8npblFGvy" },
+      { "t": "Quel est ce titre ?", "o": ["Hey Oh, Tragédie", "Ça c’est vraiment toi, Téléphone", "Évidemment, France Gall", "Caravane, Raphael"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4hKWdHxEbNU0XF6JlQmPa0" },
+      { "t": "Quel est ce titre ?", "o": ["Cosmo, Soprano", "Évidemment, France Gall", "La Corrida, Francis Cabrel", "Hey Oh, Tragédie"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3XX50UIL2zVfEHtdwfYwUV" }
+    ] },
+    { "id": "t39", "nom": "Blind test tubes internationaux", "sp": 1, "q": [
+      { "t": "Quel est ce titre ?", "o": ["Careless Whisper, George Michael", "Mambo No. 5, Lou Bega", "Waka Waka, Shakira", "Cheap Thrills, Sia"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5WDLRQ3VCdVrKw0njWe5E5" },
+      { "t": "Quel est ce titre ?", "o": ["Can’t Get You Out of My Head, Kylie Minogue", "Locked Out of Heaven, Bruno Mars", "I Will Always Love You, Whitney Houston", "Genie in a Bottle, Christina Aguilera"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/11mwFrKvLXCbcVGNxffGyP" },
+      { "t": "Quel est ce titre ?", "o": ["Careless Whisper, George Michael", "Mambo No. 5, Lou Bega", "Hey Ya!, Outkast", "Waka Waka, Shakira"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/2PpruBYCo4H7WOBJ7Q2EwM" },
+      { "t": "Quel est ce titre ?", "o": ["Waka Waka, Shakira", "Mambo No. 5, Lou Bega", "Cheap Thrills, Sia", "Genie in a Bottle, Christina Aguilera"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6x4tKaOzfNJpEJHySoiJcs" },
+      { "t": "Quel est ce titre ?", "o": ["Can’t Get You Out of My Head, Kylie Minogue", "Locked Out of Heaven, Bruno Mars", "I Will Always Love You, Whitney Houston", "Hung Up, Madonna"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3E7ZwUMJFqpsDOJzEkBrQ7" },
+      { "t": "Quel est ce titre ?", "o": ["Hey Ya!, Outkast", "Careless Whisper, George Michael", "Mambo No. 5, Lou Bega", "Hung Up, Madonna"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3850dYVgOFIXJh5U4BFEWH" },
+      { "t": "Quel est ce titre ?", "o": ["I Will Always Love You, Whitney Houston", "Hung Up, Madonna", "Locked Out of Heaven, Bruno Mars", "Hey Ya!, Outkast"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3w3y8KPTfNeOKPiqUTakBh" },
+      { "t": "Quel est ce titre ?", "o": ["Cheap Thrills, Sia", "Genie in a Bottle, Christina Aguilera", "Waka Waka, Shakira", "Can’t Get You Out of My Head, Kylie Minogue"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6bNB5gxFX6Q87DbQWb8OWZ" },
+      { "t": "Quel est ce titre ?", "o": ["Cheap Thrills, Sia", "Genie in a Bottle, Christina Aguilera", "Can’t Get You Out of My Head, Kylie Minogue", "Locked Out of Heaven, Bruno Mars"], "b": 0, "d": 0, "w": 1, "l": "https://open.spotify.com/track/3S4px9f4lceWdKf0gWciFu" },
+      { "t": "Quel est ce titre ?", "o": ["Hung Up, Madonna", "I Will Always Love You, Whitney Houston", "Hey Ya!, Outkast", "Careless Whisper, George Michael"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/4eHbdreAnSOrDDsFfc4Fpm" },
+      { "t": "Quel est ce titre ?", "o": ["Men in Black, Will Smith", "Old Town Road, Lil Nas X", "The Time of My Life, Bill Medley et Jennifer Warnes", "Believe, Cher"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0F7FA14euOIX8KcbEturGH" },
+      { "t": "Quel est ce titre ?", "o": ["Total Eclipse of the Heart, Bonnie Tyler", "Old Town Road, Lil Nas X", "Watermelon Sugar, Harry Styles", "Men in Black, Will Smith"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6UelLqGlWMcVH1E5c4H7lY" },
+      { "t": "Quel est ce titre ?", "o": ["Footloose, Kenny Loggins", "Don’t Stop Believin’, Journey", "Crazy, Gnarls Barkley", "Watermelon Sugar, Harry Styles"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6W2VbtvMrDXm5vYeB7amkO" },
+      { "t": "Quel est ce titre ?", "o": ["Believe, Cher", "The Time of My Life, Bill Medley et Jennifer Warnes", "Viva la Vida, Coldplay", "Footloose, Kenny Loggins"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/6W7ztLBiRzBN46ZaPAcQ0F" },
+      { "t": "Quel est ce titre ?", "o": ["The Time of My Life, Bill Medley et Jennifer Warnes", "Believe, Cher", "Men in Black, Will Smith", "Viva la Vida, Coldplay"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2FK7fxjzQEXD7Z32HSF0Hl" },
+      { "t": "Quel est ce titre ?", "o": ["Crazy, Gnarls Barkley", "Watermelon Sugar, Harry Styles", "Total Eclipse of the Heart, Bonnie Tyler", "Old Town Road, Lil Nas X"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1vxw6aYJls2oq3gW0DujAo" },
+      { "t": "Quel est ce titre ?", "o": ["Viva la Vida, Coldplay", "Footloose, Kenny Loggins", "Don’t Stop Believin’, Journey", "Believe, Cher"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/2goLsvvODILDzeeiT4dAoR" },
+      { "t": "Quel est ce titre ?", "o": ["Footloose, Kenny Loggins", "Don’t Stop Believin’, Journey", "Viva la Vida, Coldplay", "Crazy, Gnarls Barkley"], "b": 2, "d": 1, "w": 1, "l": "https://open.spotify.com/track/1mea3bSkSGXuIRvnydlB5b" },
+      { "t": "Quel est ce titre ?", "o": ["Old Town Road, Lil Nas X", "Men in Black, Will Smith", "The Time of My Life, Bill Medley et Jennifer Warnes", "Total Eclipse of the Heart, Bonnie Tyler"], "b": 3, "d": 1, "w": 1, "l": "https://open.spotify.com/track/7wuJGgpTNzbUyn26IOY6rj" },
+      { "t": "Quel est ce titre ?", "o": ["Don’t Stop Believin’, Journey", "Crazy, Gnarls Barkley", "Watermelon Sugar, Harry Styles", "Total Eclipse of the Heart, Bonnie Tyler"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/77NNZQSqzLNqh2A9JhLRkg" }
     ] }
   ] };
   const $ = (s) => document.querySelector(s), app = $("#app");
