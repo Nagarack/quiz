@@ -36,7 +36,7 @@ svg.s{width:1.1em;height:1.1em;fill:currentColor;flex:none}
 .opts label{display:flex;gap:8px;align-items:center}.opts input[type=radio]{width:26px;min-height:26px;height:26px;flex:none;accent-color:var(--c2)}
 .q button{min-height:44px;background:#eee7d2;padding:8px 14px}
 .fic{background:#eee7d2;border-radius:12px;padding:10px 14px;cursor:pointer;position:relative}.fic input{position:absolute;inset:0;opacity:0;cursor:pointer}.fic:focus-within{outline:4px solid var(--c1)}
-.cl{background:#eee7d2}
+.cl{background:#eee7d2}.tvgo{display:inline-flex;gap:12px;align-items:center;background:var(--c1);color:#fff;font-weight:800;font-size:20px;min-height:60px;padding:12px 24px}.tvgo[hidden]{display:none!important}.dt:empty{display:none}
 .ths{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.ths button{display:flex;gap:12px;align-items:center;text-align:left;min-height:64px;background:#eee7d2;padding:10px 14px}.ths b{font-size:24px;min-width:18px}.ths small{display:block;font-size:14px;font-weight:400}.ths button.c0{background:var(--c0)}.ths button.c1{background:var(--c1)}.ths button.c2{background:var(--c2)}.ths button.c3{background:var(--c3)}.ths [class^=c]{color:#fff}
 .cl[aria-pressed=true]{background:var(--ink);color:#fff}.sv{display:flex;gap:2px}.sv button:first-child{border-radius:12px 0 0 12px}.sv button:last-child{border-radius:0 12px 12px 0;min-width:44px;padding:8px}
 .ser{list-style:none;margin:8px 0 0;padding:0}.ser li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid #17131f55}.ser li b{font-size:20px;width:18px}.ser span{flex:1 1 180px;font-weight:600}.ser select{width:auto}
@@ -698,6 +698,7 @@ const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>ABC[x%ABC.length]).join('');
 const FORMES=['<path d="M12 2 23 21H1z"/>','<path d="M12 1 23 12 12 23 1 12z"/>','<circle cx="12" cy="12" r="10.5"/>','<path d="M2 2h20v20H2z"/>'].map(p=>`<svg class="s" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 const gagne=g=>Array.isArray(g)?`${esc(g[0])} marque ${pts(+g[1])}`:'Personne n’a trouvé';
+const TV='<svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2zM4.5 6.5v8h15v-8zM7 19h10v2H7z" fill-rule="evenodd"/></svg>';
 const pts=n=>n.toLocaleString('fr-FR')+(n>1?' points':' point');
 const pl=(n,m)=>n+' '+m+(n>1?'s':'');
 const off=t=>{const o=$('#off');o.hidden=!t;o.textContent=t||''};
@@ -772,7 +773,7 @@ function animateur(){
     app.className='';
     app.innerHTML=`<section class="home"><div><h1>Quiz en direct</h1>
       <p>La télé affiche la question et le chrono, chacun vote sur son téléphone, et vous pilotez depuis cette page.</p>
-      <button class="go" id="open">Ouvrir la salle</button><p id="msg" role="alert"></p>
+      <div class="row" style="margin-top:20px"><button class="go" id="open" style="margin:0">Ouvrir la salle</button><button class="bt tvgo" hidden>${TV}Ouvrir sur la télé</button></div><p class="dt" role="status"></p><p id="msg" role="alert"></p>
       <form id="fj" class="row" style="margin-top:22px"><label for="cj">Rejoindre une partie</label><input id="cj" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Code" style="width:130px;text-transform:uppercase"><button>Rejoindre</button></form><p id="ej" role="alert"></p>
       ${/Android/.test(navigator.userAgent)&&!/QuizApp/.test(navigator.userAgent)?'<p><a href="quiz.apk">Installer l’appli Android</a></p>':''}</div>
       <div class="buzz" aria-hidden="true">${FORMES.map((f,i)=>`<i class="c${i}">${f}</i>`).join('')}</div></section>
@@ -818,7 +819,7 @@ function animateur(){
       else return;sauver();choix()};
     $('#add').onclick=()=>{const Q=quiz.themes[cur].q;const der=Q.at(-1);Q.push({t:der?.w?der.t:'',o:['','','',''],b:0,d:der?.d||0,...(der?.w?{w:1}:{})});sauver();choix();liste();$('#q'+(Q.length-1)).focus()};
     $('#fj').onsubmit=e=>{e.preventDefault();const c=$('#cj').value.trim().toUpperCase();if(!bonCode(c))return $('#ej').textContent='Ce code n’est pas valable. Il contient 6 lettres et chiffres.';location.hash=c};
-    $('#open').onclick=ouvrir;choix();liste();
+    $('#open').onclick=ouvrir;boutonsTele();choix();liste();
   }
   function choix(){
     const C=quiz.choix,n=C.length,un=n&&C.every(c=>c.n===C[0].n)?C[0].n:n?'':quiz.niv;
@@ -848,7 +849,7 @@ function animateur(){
   }
 
   async function ouvrir(){
-    arret();try{audio()}catch{}
+    if($('#open').disabled)return;arret();try{audio()}catch{}
     if(quiz.choix.length!==NS){$('#msg').textContent='Choisissez 5 thèmes pour lancer la partie.';return}
     const court=quiz.choix.find(c=>!pret(theme(c.t),c.n));
     if(court){$('#msg').textContent=`Le thème « ${theme(court.t).nom} » n’a pas assez de questions pour le niveau ${NIV[court.n].toLowerCase()}.`;return}
@@ -856,10 +857,10 @@ function animateur(){
     for(const k in RELAIS){
       const c=link(RELAIS[k]);
       const ok=await new Promise(r=>{c.once('connect',()=>r(true));setTimeout(()=>r(false),8000)});
-      if(ok){S={code:k+rnd(5),titre:quiz.titre.trim()||'Quiz',duree:quiz.duree,ph:'salon',i:-1,k:0,J:{}};composer(quiz.choix);brancher(c);garder();dessiner();return}
+      if(ok){S={code:k+rnd(5),titre:quiz.titre.trim()||'Quiz',duree:quiz.duree,ph:'salon',i:-1,k:0,J:{}};composer(quiz.choix);brancher(c);garder();dessiner();versCast();if(veutTele&&window.AppTele)window.AppTele.envoyer(S.code);veutTele=false;return}
       c.end(true);
     }
-    $('#open').disabled=false;$('#open').textContent='Ouvrir la salle';
+    veutTele=false;$('#open').disabled=false;$('#open').textContent='Ouvrir la salle';
     $('#msg').textContent='Connexion impossible. Vérifiez internet ou essayez un autre réseau, puis recommencez.';
   }
   function brancher(c){
@@ -889,7 +890,36 @@ function animateur(){
     return e;
   }
   function diffTele(){sale=false;if(S&&net?.connected&&Date.now()-tele<60000)net.publish(base(S.code)+'/tv',JSON.stringify(etatTele()))}
-  function pied(){let p=$('#pied');if(!S)return;if(!p){p=document.createElement('p');p.id='pied';app.append(p)}p.innerHTML=window.AppTele&&!teleOk&&S.ph!='salon'?'<button id="etv2">Envoyer sur la télé</button> ':'';if($('#etv2'))$('#etv2').onclick=()=>window.AppTele.envoyer(S.code);p.append(`Salle ${S.code}. ${teleOk?(teleSon?'Écran télé connecté, son activé.':'Écran télé connecté, son coupé.'):'Aucun écran télé connecté.'}`)}
+  /* Télé en un geste : l'appli Android envoie elle-même, Chrome passe par Google Cast (récepteur DashCast) */
+  const CAST='84912283',DASH='urn:x-cast:com.madmod.dashcast';let castPret=false,castEnvoye='',veutTele=false;
+  const sess=()=>castPret?cast.framework.CastContext.getInstance().getCurrentSession():null;
+  const peutTele=()=>!!window.AppTele||castPret;
+  const dit=t=>document.querySelectorAll('.dt').forEach(e=>{e.textContent=t});
+  function versCast(encore){
+    const x=sess();if(!S||!x||(castEnvoye===S.code&&!encore))return;
+    const c=castEnvoye=S.code;dit('Ouverture du quiz sur la télé…');
+    x.sendMessage(DASH,{url:adr()+'#tv'+c,force:false,reload:false,reload_time:0}).catch(()=>{if(castEnvoye===c)castEnvoye='';dit('La télé n’a pas répondu. Réessayez.')});
+    if(!encore)setTimeout(()=>{if(S?.code===c&&!teleOk&&sess())versCast(true)},12000);
+  }
+  // à appeler directement dans un clic : Chrome l'exige pour afficher la liste des télés
+  function lancerTele(){
+    if(window.AppTele){if(S)window.AppTele.envoyer(S.code);else{veutTele=true;ouvrir()}return}
+    if(!S)ouvrir();
+    if(sess())versCast(true);
+    else cast.framework.CastContext.getInstance().requestSession().then(()=>versCast(),e=>dit(e==='cancel'?'':'Aucune télé jointe. Vérifiez que la télé et cet appareil sont sur le même Wi-Fi.'));
+  }
+  const boutonsTele=()=>document.querySelectorAll('.bt').forEach(b=>{b.hidden=!peutTele();b.onclick=lancerTele});
+  function chargerCast(){
+    if(window.AppTele||!window.chrome||/QuizApp|iPhone|iPad/.test(navigator.userAgent)||location.protocol==='file:')return;
+    window.__onGCastApiAvailable=ok=>{if(!ok)return;try{
+      const c=cast.framework.CastContext.getInstance();
+      c.setOptions({receiverApplicationId:CAST,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});
+      c.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED,e=>{if(e.sessionState==='SESSION_ENDED'){castEnvoye='';dit('')}});
+      castPret=true;boutonsTele();if(S)pied();
+    }catch{}};
+    const j=document.createElement('script');j.src='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';document.head.append(j);
+  }
+  function pied(){let p=$('#pied');if(!S)return;if(!p){p=document.createElement('p');p.id='pied';app.append(p)}p.innerHTML=!teleOk&&S.ph!='salon'?'<button id="etv2" class="bt" hidden>Envoyer sur la télé</button> <span class="dt"></span> ':'';boutonsTele();if(teleOk)dit('');p.append(`Salle ${S.code}. ${teleOk?(teleSon?'Écran télé connecté, son activé.':'Écran télé connecté, son coupé.'):'Aucun écran télé connecté.'}`)}
   const J=()=>Object.values(S.J);
   const nb=q=>J().filter(j=>j.r[q]).length;
   const envoyer=(id,m)=>net.publish(base(S.code)+'/u/'+id,JSON.stringify(m),{qos:1});
@@ -970,12 +1000,12 @@ function animateur(){
         <div style="display:grid;gap:16px"><h1>${esc(S.titre)}</h1><p>Scannez le QR code avec l’appareil photo de votre téléphone, puis choisissez un pseudo.</p>
         <div><p>Code de la salle</p><p class="big code">${S.code}</p></div>
         <div class="row"><button class="go" id="go">Lancer le quiz</button><button id="fin">Fermer la salle</button></div>
-        <div class="tvb"><h2>Afficher sur une télé</h2>${window.AppTele?'<p>Le téléphone et la télé doivent être sur le même Wi-Fi.</p><p><button class="go" id="etv">Envoyer sur la télé</button></p>':/Android/.test(navigator.userAgent)?'<p>Avec l’appli Android, vous pouvez envoyer le quiz sur la télé sans rien taper. <a href="'+(/QuizApp/.test(navigator.userAgent)?'http://nagarack.github.io/quiz/quiz.apk':'quiz.apk')+'">'+(/QuizApp/.test(navigator.userAgent)?'Mettre à jour l’appli':'Installer l’appli')+'</a></p>':''}<p>${window.AppTele?'Sinon, sur':'Sur'} la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>. Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/QuizApp/.test(navigator.userAgent)?'':'Ouvrir l’écran télé'}</a></p></div>
+        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent)&&!/QuizApp\/3/.test(navigator.userAgent)?'<p>'+(/QuizApp/.test(navigator.userAgent)?'<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>':'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>')+'</p>':''}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>. Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/QuizApp/.test(navigator.userAgent)?'':'Ouvrir l’écran télé'}</a></p></div>
         <div><h2>5 séries de 10 questions</h2><ol class="prog">${S.series.map((n,i)=>`<li class="c${i%4}">${i+1}. ${esc(n)} (${S.niv[i].toLowerCase()})</li>`).join('')}</ol><button id="autres" style="margin-top:12px">Tirer d’autres thèmes</button></div>
         <div><h2 id="nbj" aria-live="polite"></h2><div class="ppl" id="ppl"></div></div></div></section>`;
       joueurs();$('#autres').onclick=()=>{composer(tirer(S.ch.map(c=>c.n),S.ch.map(c=>c.t),S.ch.map(c=>musical(theme(c.t)))));garder();dessiner()};
       $('#ppl').onclick=e=>{const id=e.target.dataset.id;if(id){delete S.J[id];garder();envoyer(id,{k:'exclu'});joueurs()}};
-      $('#fin').onclick=fermer;if($('#etv'))$('#etv').onclick=()=>window.AppTele.envoyer(S.code);
+      $('#fin').onclick=fermer;boutonsTele();if(sess()&&castEnvoye===S.code&&!teleOk)dit('Ouverture du quiz sur la télé…');
     }
     if(S.ph=='serie'){
       app.innerHTML=`<div class="row"><b>Série ${S.k+1} sur ${NS}</b><button class="go sp" id="go">Commencer la série</button></div>
@@ -1018,6 +1048,7 @@ function animateur(){
     if(cache&&S?.ph=='attente'&&parti===S.i){const n=S.i;parti=-1;cache=false;setTimeout(()=>{if(S?.ph=='attente'&&S.i===n)demarrer()},700)}};
   document.addEventListener('visibilitychange',retour);addEventListener('blur',()=>{cache=true});addEventListener('focus',retour);
   addEventListener('keydown',e=>{if(S&&e.key=='ArrowRight'&&!e.repeat)suite()});
+  chargerCast();
   if(S&&RELAIS[S.code[0]]){brancher(link(RELAIS[S.code[0]]));dessiner()}else accueil();
 }
 

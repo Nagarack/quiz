@@ -237,6 +237,23 @@ label {
 .cl {
   background: #eee7d2;
 }
+.tvgo {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--c1);
+  color: #fff;
+  font-weight: 800;
+  font-size: 20px;
+  min-height: 60px;
+  padding: 12px 24px;
+}
+.tvgo[hidden] {
+  display: none !important;
+}
+.dt:empty {
+  display: none;
+}
 .ths {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -13256,7 +13273,7 @@ var mqtt = (() => {
       app.className = "";
       app.innerHTML = `<section class="home"><div><h1>Quiz en direct</h1>
       <p>La télé affiche la question et le chrono, chacun vote sur son téléphone, et vous pilotez depuis cette page.</p>
-      <button class="go" id="open">Ouvrir la salle</button><p id="msg" role="alert"></p>
+      <div class="row" style="margin-top:20px"><button class="go" id="open" style="margin:0">Ouvrir la salle</button><button class="bt tvgo" hidden>${TV}Ouvrir sur la télé</button></div><p class="dt" role="status"></p><p id="msg" role="alert"></p>
       <form id="fj" class="row" style="margin-top:22px"><label for="cj">Rejoindre une partie</label><input id="cj" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Code" style="width:130px;text-transform:uppercase"><button>Rejoindre</button></form><p id="ej" role="alert"></p>
       ${/Android/.test(navigator.userAgent) && !/QuizApp/.test(navigator.userAgent) ? '<p><a href="quiz.apk">Installer l’appli Android</a></p>' : ""}</div>
       <div class="buzz" aria-hidden="true">${FORMES.map((f, i) => `<i class="c${i}">${f}</i>`).join("")}</div></section>
@@ -13432,6 +13449,7 @@ var mqtt = (() => {
         location.hash = c;
       };
       $("#open").onclick = ouvrir;
+      boutonsTele();
       choix();
       liste();
     }
@@ -13525,6 +13543,7 @@ var mqtt = (() => {
       };
     }
     async function ouvrir() {
+      if ($("#open").disabled) return;
       arret();
       try {
         audio();
@@ -13553,10 +13572,14 @@ var mqtt = (() => {
           brancher(c);
           garder();
           dessiner();
+          versCast();
+          if (veutTele && window.AppTele) window.AppTele.envoyer(S.code);
+          veutTele = false;
           return;
         }
         c.end(true);
       }
+      veutTele = false;
       $("#open").disabled = false;
       $("#open").textContent = "Ouvrir la salle";
       $("#msg").textContent = "Connexion impossible. Vérifiez internet ou essayez un autre réseau, puis recommencez.";
@@ -13634,6 +13657,66 @@ var mqtt = (() => {
       sale = false;
       if (S && (net == null ? void 0 : net.connected) && Date.now() - tele < 6e4) net.publish(base(S.code) + "/tv", JSON.stringify(etatTele()));
     }
+    const CAST = "84912283", DASH = "urn:x-cast:com.madmod.dashcast";
+    let castPret = false, castEnvoye = "", veutTele = false;
+    const sess = () => castPret ? cast.framework.CastContext.getInstance().getCurrentSession() : null;
+    const peutTele = () => !!window.AppTele || castPret;
+    const dit = (t) => document.querySelectorAll(".dt").forEach((e) => {
+      e.textContent = t;
+    });
+    function versCast(encore) {
+      const x = sess();
+      if (!S || !x || castEnvoye === S.code && !encore) return;
+      const c = castEnvoye = S.code;
+      dit("Ouverture du quiz sur la télé…");
+      x.sendMessage(DASH, { url: adr() + "#tv" + c, force: false, reload: false, reload_time: 0 }).catch(() => {
+        if (castEnvoye === c) castEnvoye = "";
+        dit("La télé n’a pas répondu. Réessayez.");
+      });
+      if (!encore) setTimeout(() => {
+        if ((S == null ? void 0 : S.code) === c && !teleOk && sess()) versCast(true);
+      }, 12e3);
+    }
+    function lancerTele() {
+      if (window.AppTele) {
+        if (S) window.AppTele.envoyer(S.code);
+        else {
+          veutTele = true;
+          ouvrir();
+        }
+        return;
+      }
+      if (!S) ouvrir();
+      if (sess()) versCast(true);
+      else cast.framework.CastContext.getInstance().requestSession().then(() => versCast(), (e) => dit(e === "cancel" ? "" : "Aucune télé jointe. Vérifiez que la télé et cet appareil sont sur le même Wi-Fi."));
+    }
+    const boutonsTele = () => document.querySelectorAll(".bt").forEach((b) => {
+      b.hidden = !peutTele();
+      b.onclick = lancerTele;
+    });
+    function chargerCast() {
+      if (window.AppTele || !window.chrome || /QuizApp|iPhone|iPad/.test(navigator.userAgent) || location.protocol === "file:") return;
+      window.__onGCastApiAvailable = (ok) => {
+        if (!ok) return;
+        try {
+          const c = cast.framework.CastContext.getInstance();
+          c.setOptions({ receiverApplicationId: CAST, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+          c.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, (e) => {
+            if (e.sessionState === "SESSION_ENDED") {
+              castEnvoye = "";
+              dit("");
+            }
+          });
+          castPret = true;
+          boutonsTele();
+          if (S) pied();
+        } catch (e) {
+        }
+      };
+      const j = document.createElement("script");
+      j.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
+      document.head.append(j);
+    }
     function pied() {
       let p = $("#pied");
       if (!S) return;
@@ -13642,8 +13725,9 @@ var mqtt = (() => {
         p.id = "pied";
         app.append(p);
       }
-      p.innerHTML = window.AppTele && !teleOk && S.ph != "salon" ? '<button id="etv2">Envoyer sur la télé</button> ' : "";
-      if ($("#etv2")) $("#etv2").onclick = () => window.AppTele.envoyer(S.code);
+      p.innerHTML = !teleOk && S.ph != "salon" ? '<button id="etv2" class="bt" hidden>Envoyer sur la télé</button> <span class="dt"></span> ' : "";
+      boutonsTele();
+      if (teleOk) dit("");
       p.append(`Salle ${S.code}. ${teleOk ? teleSon ? "Écran télé connecté, son activé." : "Écran télé connecté, son coupé." : "Aucun écran télé connecté."}`);
     }
     const J = () => Object.values(S.J);
@@ -13840,7 +13924,7 @@ var mqtt = (() => {
         <div style="display:grid;gap:16px"><h1>${esc(S.titre)}</h1><p>Scannez le QR code avec l’appareil photo de votre téléphone, puis choisissez un pseudo.</p>
         <div><p>Code de la salle</p><p class="big code">${S.code}</p></div>
         <div class="row"><button class="go" id="go">Lancer le quiz</button><button id="fin">Fermer la salle</button></div>
-        <div class="tvb"><h2>Afficher sur une télé</h2>${window.AppTele ? '<p>Le téléphone et la télé doivent être sur le même Wi-Fi.</p><p><button class="go" id="etv">Envoyer sur la télé</button></p>' : /Android/.test(navigator.userAgent) ? '<p>Avec l’appli Android, vous pouvez envoyer le quiz sur la télé sans rien taper. <a href="' + (/QuizApp/.test(navigator.userAgent) ? "http://nagarack.github.io/quiz/quiz.apk" : "quiz.apk") + '">' + (/QuizApp/.test(navigator.userAgent) ? "Mettre à jour l’appli" : "Installer l’appli") + "</a></p>" : ""}<p>${window.AppTele ? "Sinon, sur" : "Sur"} la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>. Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/QuizApp/.test(navigator.userAgent) ? "" : "Ouvrir l’écran télé"}</a></p></div>
+        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent) && !/QuizApp\/3/.test(navigator.userAgent) ? "<p>" + (/QuizApp/.test(navigator.userAgent) ? '<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>' : 'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>') + "</p>" : ""}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>. Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/QuizApp/.test(navigator.userAgent) ? "" : "Ouvrir l’écran télé"}</a></p></div>
         <div><h2>5 séries de 10 questions</h2><ol class="prog">${S.series.map((n, i) => `<li class="c${i % 4}">${i + 1}. ${esc(n)} (${S.niv[i].toLowerCase()})</li>`).join("")}</ol><button id="autres" style="margin-top:12px">Tirer d’autres thèmes</button></div>
         <div><h2 id="nbj" aria-live="polite"></h2><div class="ppl" id="ppl"></div></div></div></section>`;
         joueurs();
@@ -13859,7 +13943,8 @@ var mqtt = (() => {
           }
         };
         $("#fin").onclick = fermer;
-        if ($("#etv")) $("#etv").onclick = () => window.AppTele.envoyer(S.code);
+        boutonsTele();
+        if (sess() && castEnvoye === S.code && !teleOk) dit("Ouverture du quiz sur la télé…");
       }
       if (S.ph == "serie") {
         app.innerHTML = `<div class="row"><b>Série ${S.k + 1} sur ${NS}</b><button class="go sp" id="go">Commencer la série</button></div>
@@ -13960,6 +14045,7 @@ var mqtt = (() => {
     addEventListener("keydown", (e) => {
       if (S && e.key == "ArrowRight" && !e.repeat) suite();
     });
+    chargerCast();
     if (S && RELAIS[S.code[0]]) {
       brancher(link(RELAIS[S.code[0]]));
       dessiner();
@@ -14897,6 +14983,7 @@ var mqtt = (() => {
   const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => ABC[x % ABC.length]).join("");
   const FORMES = ['<path d="M12 2 23 21H1z"/>', '<path d="M12 1 23 12 12 23 1 12z"/>', '<circle cx="12" cy="12" r="10.5"/>', '<path d="M2 2h20v20H2z"/>'].map((p) => `<svg class="s" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
   const gagne = (g) => Array.isArray(g) ? `${esc(g[0])} marque ${pts(+g[1])}` : "Personne n’a trouvé";
+  const TV = '<svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2zM4.5 6.5v8h15v-8zM7 19h10v2H7z" fill-rule="evenodd"/></svg>';
   const pts = (n) => n.toLocaleString("fr-FR") + (n > 1 ? " points" : " point");
   const pl = (n, m) => n + " " + m + (n > 1 ? "s" : "");
   const off = (t) => {

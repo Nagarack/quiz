@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " QuizApp/2");
+        s.setUserAgentString(s.getUserAgentString() + " QuizApp/3");
         web.addJavascriptInterface(new Pont(), "AppTele");
         ecrans = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
@@ -90,7 +90,8 @@ public class MainActivity extends Activity {
     final class Pont {
         @JavascriptInterface public void envoyer(final String code) {
             if (code == null || !code.matches("[A-Z0-9]{6}")) return;
-            runOnUiThread(new Runnable() { public void run() { urlTele = SITE + "#tv" + code; if (!deuxiemeEcran()) choisirTele(); } });
+            runOnUiThread(new Runnable() { public void run() { urlTele = SITE + "#tv" + code; if (deuxiemeEcran()) return;
+                Tele t = derniere(); if (t != null) MainActivity.this.envoyer(t); else choisirTele(); } });
         }
     }
 
@@ -104,6 +105,12 @@ public class MainActivity extends Activity {
         if (d.length == 0) return false;
         try { ecran = new EcranTele(this, d[0], urlTele); ecran.show(); dire("Le quiz est sur la télé"); return true; }
         catch (WindowManager.InvalidDisplayException e) { ecran = null; return false; }
+    }
+
+    /** La télé utilisée la dernière fois : on y retourne en un seul geste. */
+    Tele derniere() {
+        String[] v = getSharedPreferences("teles", 0).getString("derniere", "").split("\\|", 4);
+        try { return new Tele(Integer.parseInt(v[0]), v[1], Integer.parseInt(v[2]), v[3]); } catch (Exception e) { return null; }
     }
 
     void choisirTele() {
@@ -131,7 +138,8 @@ public class MainActivity extends Activity {
     void envoyer(final Tele t) {
         final String url = urlTele; final SharedPreferences p = getSharedPreferences("teles", 0);
         final AlertDialog d = new AlertDialog.Builder(this).setTitle("Envoi vers " + t.nom)
-            .setMessage(t.type == Tele.CAST ? "Le quiz s'ouvre sur la télé…" : "Si la télé demande une autorisation, acceptez-la avec sa télécommande.").setNegativeButton("Masquer", null).show();
+            .setMessage(t.type == Tele.CAST ? "Le quiz s'ouvre sur la télé…" : "Si la télé demande une autorisation, acceptez-la avec sa télécommande.").setNegativeButton("Masquer", null)
+            .setNeutralButton("Autre télé", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int i) { choisirTele(); } }).show();
         new Thread() { @Override public void run() {
             String bilan; boolean ok = false;
             try {
@@ -140,10 +148,11 @@ public class MainActivity extends Activity {
                     public String lire(String c) { return p.getString(c, null); }
                     public void ecrire(String c, String v) { p.edit().putString(c, v).apply(); }
                 });
-                ok = true; bilan = "Demande envoyée. Si rien ne s'affiche sur la télé, réessayez avec « Autre télé : partager l'écran ».";
-            } catch (SocketTimeoutException e) { bilan = "La télé n'a pas répondu. Acceptez la demande à l'écran, ou essayez « Autre télé : partager l'écran »."; }
-            catch (Exception e) { bilan = "Cette télé a refusé. Essayez « Autre télé : partager l'écran »."; }
+                ok = true; p.edit().putString("derniere", t.type + "|" + t.ip + "|" + t.port + "|" + t.nom).apply(); bilan = "Demande envoyée. Si rien ne s'affiche sur la télé, touchez « Autre télé ».";
+            } catch (SocketTimeoutException e) { bilan = "La télé n'a pas répondu. Elle est peut-être éteinte, ou attend votre accord. Touchez « Autre télé » pour chercher à nouveau."; }
+            catch (Exception e) { bilan = "Envoi refusé. Touchez « Autre télé » pour chercher à nouveau ou partager l'écran."; }
             final String b = bilan; final boolean bon = ok;
+            if (!ok) p.edit().remove("derniere").apply();
             runOnUiThread(new Runnable() { public void run() { if (isFinishing()) return; if (d.isShowing()) { d.setTitle(bon ? t.nom : "Envoi impossible"); d.setMessage(b); } else dire(b); } });
         } }.start();
     }
