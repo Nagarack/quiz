@@ -1162,21 +1162,51 @@ label {
 .tele .eqs small {
   display: none;
 }
-.choeq {
+.ceq {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  color: #fff;
+  border-radius: 18px;
+  padding: 16px;
+}
+.ceq .code {
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: .14em;
+}
+.inv summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.inv .qr {
+  max-width: 240px;
+  margin: 0 auto;
+}
+.rej {
+  display: grid;
+  gap: 8px;
+}
+.rej .row {
+  flex-wrap: nowrap;
+}
+.rej input {
+  flex: 1;
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: .1em;
+}
+.rej p:empty {
+  display: none;
+}
+#ceq {
+  display: grid;
   gap: 10px;
 }
-.choeq button {
-  color: #fff;
-  font-weight: 800;
-}
-.choeq [aria-pressed=true] {
-  outline: 5px solid var(--ink);
-  outline-offset: 2px;
-}
-.choeq [aria-pressed=true]::before {
-  content: "✓ ";
+#ceq:empty {
+  display: none;
 }
 .av.aeq {
   box-shadow: 0 0 0 .13em var(--paper), 0 0 0 .3em currentColor;
@@ -16088,12 +16118,29 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       const n = Array.from({ length: S.eq }, (_, e) => J().filter((x) => x !== j && x.e === e).length);
       j.e = n.indexOf(Math.min(...n));
     }
+    const codeEq = (e) => {
+      if (!S.eq || !(e >= 0)) return "";
+      if (!S.codes) {
+        S.codes = [];
+        while (S.codes.length < 4) {
+          const c = rnd(4);
+          if (!S.codes.includes(c)) S.codes.push(c);
+        }
+        garder();
+      }
+      return S.codes[e];
+    };
+    const eqDuCode = (c) => {
+      if (!S.eq || typeof c != "string") return -1;
+      codeEq(0);
+      return S.codes.slice(0, S.eq).indexOf(c);
+    };
     const dansEq = (id, e) => {
       const j = S.J[id];
       if (!j || !S.eq || !(e >= 0 && e < S.eq)) return;
       j.e = e;
       garder();
-      envoyer(id, { k: "eq", e });
+      envoyer(id, { k: "eq", e, ce: codeEq(e) });
       if (S.ph == "salon") joueurs();
       diffuser();
     };
@@ -16213,13 +16260,20 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           let nom = p, x = 2;
           while (J().some((y) => y.p.toLowerCase() == nom.toLowerCase())) nom = p + " " + x++;
           j = S.J[id] = { p: nom, s: 0, r: {} };
+          {
+            const e = eqDuCode(m.c);
+            if (e >= 0) j.e = e;
+          }
           placer(j);
           garder();
           if (S.ph == "salon") joueurs();
           else if (S.ph == "pret") dessiner();
           else if (S.ph == "question" && !S.qs[S.i].z) compte();
+        } else if (m.c && /^(salon|pret)$/.test(S.ph)) {
+          const e = eqDuCode(m.c);
+          if (e >= 0 && e !== j.e) dansEq(id, e);
         }
-        envoyer(id, { k: "ok", e: j.e, p: j.p, r: (_b2 = (_a2 = j.r[S.i]) == null ? void 0 : _a2[0]) != null ? _b2 : null, i: S.i });
+        envoyer(id, { k: "ok", e: j.e, ce: codeEq(j.e), p: j.p, r: (_b2 = (_a2 = j.r[S.i]) == null ? void 0 : _a2[0]) != null ? _b2 : null, i: S.i });
         net.publish(base(S.code) + "/u/" + id, JSON.stringify({ k: "etat", e: etat() }), { qos: 1 });
         if (["serie", "reponse", "theme", "fin", "mjb"].includes(S.ph) && S.i >= 0) bilan(id);
       }
@@ -16237,7 +16291,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         tvs.set(id, { pk: String(m.pk), a: new Set(Array.isArray(m.av) ? m.av : []), j: 1 });
         return void versTv(id);
       }
-      if (m.k == "eq" && j && S.ph == "salon") return dansEq(id, m.e);
+      if (m.k == "eq" && j && /^(salon|pret)$/.test(S.ph)) {
+        const e = eqDuCode(m.c);
+        return e >= 0 && e !== j.e ? dansEq(id, e) : envoyer(id, { k: "eqno" });
+      }
       if (m.k == "photo" && j && cleH) {
         const v = m.v;
         (async () => {
@@ -16591,7 +16648,19 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       accueil();
     }
     function joueurs() {
-      if ($("#ceq")) $("#ceq").innerHTML = S.eq && S.J[CHEF] ? `<p>Mon équipe</p>${boutonsEq(S.eq, S.J[CHEF].e)}` : "";
+      var _a2;
+      if ($("#ceq")) {
+        const z = $("#ceq"), e = (_a2 = S.J[CHEF]) == null ? void 0 : _a2.e, k = S.eq + "/" + e;
+        if (z.dataset.k !== k) {
+          z.dataset.k = k;
+          z.innerHTML = S.eq ? (S.J[CHEF] ? carteEq(e, codeEq(e), adr() + "#" + S.code + "-" + codeEq(e)) : "") + `<details><summary>Voir les codes des équipes</summary><p>${EQ.slice(0, S.eq).map((n, i) => `${n} : <b>${codeEq(i)}</b>`).join("<br>")}</p></details><p>Les joueurs sont répartis automatiquement. Pour changer d’équipe, il faut le code d’un membre.</p>` : "";
+          brancherEq((c) => {
+            const e2 = eqDuCode(c);
+            if (e2 >= 0 && e2 !== S.J[CHEF].e) dansEq(CHEF, e2);
+            else eqNon();
+          });
+        }
+      }
       sale = true;
       $("#nbj").textContent = J().length ? pl(J().length, "joueur") + " dans la salle" : "En attente des joueurs…";
       $("#go").disabled = !J().length;
@@ -16725,13 +16794,9 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         });
         J().forEach((j) => placer(j, true));
         garder();
-        for (const id in S.J) envoyer(id, { k: "eq", e: S.eq ? S.J[id].e : -1 });
+        for (const id in S.J) envoyer(id, { k: "eq", e: S.eq ? S.J[id].e : -1, ce: S.eq ? codeEq(S.J[id].e) : "" });
         diffuser();
         joueurs();
-      };
-      $("#ceq").onclick = (e) => {
-        const v = e.target.dataset.e;
-        if (v !== void 0) dansEq(CHEF, +v);
       };
       $("#ons").onchange = (e) => {
         const n = +e.target.value, ch = S.ch.slice(0, n);
@@ -16983,7 +17048,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       brancher(link(RELAIS[S.code[0]]));
       dessiner();
     } else accueil();
-  }, joueur2 = function(code2) {
+  }, joueur2 = function(code2, inv) {
     const K = "qz_j_" + code2;
     let M = mem.get(LS, K) || { id: rnd(12), p: moi().p || "" }, E = null, B = null, choix = null, confirme = false, mjr = null, mjs = null, mjid = "", vu = 0, dans = false, vue = "", net = null, fini = false, fin = 0, jePret = false, cdF = 0, mjF = 0;
     let ph = { v: moi().photo ? 1 : 0, ok: 0 }, cleJ = null;
@@ -17047,11 +17112,11 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         if (!dans && $("#att")) $("#att").textContent = "Pas encore de réponse. Vérifiez que la salle est toujours ouverte.";
       }, 9e3);
       if (net) {
-        pub({ k: "salut", p: M.p });
+        pub({ k: "salut", p: M.p, ...inv ? { c: inv } : {} });
         return;
       }
       net = link(RELAIS[code2[0]]);
-      net.on("connect", () => net.subscribe([T + "/h", T + "/u/" + M.id], { qos: 1 }, () => pub({ k: "salut", p: M.p })));
+      net.on("connect", () => net.subscribe([T + "/h", T + "/u/" + M.id], { qos: 1 }, () => pub({ k: "salut", p: M.p, ...inv ? { c: inv } : {} })));
       net.on("message", (t, b) => {
         const m = lire(b);
         if (!m || fini) return;
@@ -17069,15 +17134,15 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         envoiPhoto();
         demandePhotos();
         if ((E == null ? void 0 : E.ph) == "pret" && jePret && !(E.pr || []).includes(M.nom)) pub({ k: "pret" });
-        if (!dans) pub({ k: "salut", p: M.p });
+        if (!dans) pub({ k: "salut", p: M.p, ...inv ? { c: inv } : {} });
         else if (choix !== null && !confirme && (E == null ? void 0 : E.ph) == "question") pub({ k: "rep", i: E.i, r: choix });
         else if (mjr && !mjr.ok && (E == null ? void 0 : E.ph) == "mj") pub({ k: "mj", id: mjr.id, s: mjr.s });
-        else if ((["reponse", "theme", "fin", "mjb"].includes(E == null ? void 0 : E.ph) || (E == null ? void 0 : E.ph) == "serie" && E.i >= 0) && (!B || B.i !== E.i || B.ph !== E.ph)) pub({ k: "salut", p: M.p });
+        else if ((["reponse", "theme", "fin", "mjb"].includes(E == null ? void 0 : E.ph) || (E == null ? void 0 : E.ph) == "serie" && E.i >= 0) && (!B || B.i !== E.i || B.ph !== E.ph)) pub({ k: "salut", p: M.p, ...inv ? { c: inv } : {} });
         off(!dans ? "" : !net.connected ? "Reconnexion…" : Date.now() - vu > 2e4 ? "Le chef a quitté l’écran. La partie reprend dès son retour." : "");
       }, 2500);
       eveil();
       auRetour(net, () => {
-        if (dans && !fini) pub({ k: "salut", p: M.p });
+        if (dans && !fini) pub({ k: "salut", p: M.p, ...inv ? { c: inv } : {} });
       });
     }
     function prive(m) {
@@ -17108,8 +17173,14 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         return;
       }
       if (m.k == "phok") ph.ok = m.v;
+      if (m.k == "eqno") return eqNon();
+      if (m.k == "ok" && inv) {
+        inv = "";
+        history.replaceState(null, "", "#" + code2);
+      }
       if (m.k == "eq" || m.k == "ok") {
         M.e = m.e;
+        M.ce = m.ce || "";
         if (m.k == "eq") {
           vue = "";
           peindre();
@@ -17168,7 +17239,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function peindre() {
       var _a, _b;
       if (!E || !dans) return;
-      const v = [E.ph, E.i, E.k, E.nom, E.niv, E.bz, E.out, E.mg && E.mg.id, choix, confirme, B == null ? void 0 : B.i, B == null ? void 0 : B.ph, E.ph == "salon" ? !!E.eq + "/" + M.e + "/" + E.neq : "", E.ph == "fin" && Date.now() < finT, E.ph == "pret" ? jePret + "/" + (E.pr || []).length : ""].join();
+      const v = [E.ph, E.i, E.k, E.nom, E.niv, E.bz, E.out, E.mg && E.mg.id, choix, confirme, B == null ? void 0 : B.i, B == null ? void 0 : B.ph, E.ph == "salon" ? !!E.eq + "/" + M.e + "/" + M.ce + "/" + E.neq : "", E.ph == "fin" && Date.now() < finT, E.ph == "pret" ? jePret + "/" + (E.pr || []).length : ""].join();
       if (v === vue) return;
       vue = v;
       if (E.ph != "mj" && mjs) {
@@ -17209,11 +17280,8 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         return;
       }
       if (E.ph == "salon") {
-        carte(`<h1>C’est bon, ${esc(M.nom)} !</h1>${boutonPhoto()}${E.neq ? `<p><b>Votre équipe</b></p>${boutonsEq(+E.neq, M.e)}` : ""}<p>Regardez l’écran, le quiz va bientôt commencer.</p>`);
-        if ($(".choeq")) $(".choeq").onclick = (e) => {
-          const v2 = e.target.dataset.e;
-          if (v2 !== void 0) pub({ k: "eq", e: +v2 });
-        };
+        carte(`<h1>C’est bon, ${esc(M.nom)} !</h1>${boutonPhoto()}${E.neq ? carteEq(M.e, M.ce, adr() + "#" + code2 + "-" + M.ce) : ""}<p>Regardez l’écran, le quiz va bientôt commencer.</p>`);
+        brancherEq((c) => pub({ k: "eq", c }));
         return maPhoto();
       }
       if (E.ph == "serie") return carte(`<div class="res c${+E.k % 4}"><b>Série ${+E.k + 1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><span>${esc(nivTxt(E.niv))}</span></div>${B && E.i >= 0 ? `<h2>${+B.rg}${B.rg == 1 ? "er" : "e"} sur ${+B.nb}</h2><p>${pts(+B.s)}</p>` : ""}<ul class="regles">${(E.rg || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p id="cdt"></p>`);
@@ -18964,7 +19032,20 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
   const EQ = ["Rouge", "Bleu", "Vert", "Violet"];
   let equipe = () => void 0;
   const bandeEq = (t, moi2) => Array.isArray(t) && t.length ? `<div class="eqs">${t.map((x) => `<div class="c${+x[0]} ${moi2 === x[0] ? "moi" : ""}"><b>${+x[3]}. ${EQ[+x[0]] || ""}</b><span>${pts(+x[1])}</span><small>${pl(+x[2], "joueur")}</small></div>`).join("")}</div>` : "";
-  const boutonsEq = (n, moi2) => `<div class="choeq">${EQ.slice(0, n).map((x, e) => `<button type="button" class="c${e}" data-e="${e}" aria-pressed="${e === moi2}">${x}</button>`).join("")}</div>`;
+  const carteEq = (e, c, lien2) => EQ[e] && c ? `<div class="ceq c${+e}"><b>Votre équipe : ${EQ[e]}</b><span>Code pour inviter quelqu’un</span><b class="code">${esc(c)}</b></div><details class="inv"><summary>Inviter avec un QR code</summary><div class="qr">${qrSvg(lien2)}</div><p>À scanner par la personne à inviter.</p></details><form class="rej"><label for="ceqi">Rejoindre une autre équipe</label><div class="row"><input id="ceqi" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Code" required><button class="cl">Rejoindre</button></div><p id="ceqm" role="status"></p></form>` : "";
+  const brancherEq = (envoi) => {
+    const f = $(".rej");
+    if (f) f.onsubmit = (e) => {
+      e.preventDefault();
+      const c = $("#ceqi").value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{4}$/.test(c)) return $("#ceqm").textContent = "Le code contient 4 lettres et chiffres.";
+      $("#ceqm").textContent = "Vérification…";
+      envoi(c);
+    };
+  };
+  const eqNon = () => {
+    if ($("#ceqm")) $("#ceqm").textContent = "Ce code ne correspond à aucune autre équipe.";
+  };
   const gagnants = (t) => {
     const g = (Array.isArray(t) ? t : []).filter((x) => x[3] === 1).map((x) => EQ[+x[0]]);
     return g.length > 1 ? "Égalité : " + g.join(", ") : `L’équipe ${g[0]} gagne`;
@@ -19233,6 +19314,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
   if (!code) animateur2();
   else if (tv && (!tv[1] || bonCode(tv[1]))) ecranTele2(tv[1]);
   else if (bonCode(code)) joueur2(code);
+  else if (/^[A-Z0-9]{6}-[A-Z0-9]{4}$/.test(code) && bonCode(code.slice(0, 6))) joueur2(code.slice(0, 6), code.slice(7));
   else app.innerHTML = '<section class="ph"><h1>Code de salle inconnu</h1><p>Scannez à nouveau le QR code affiché à l’écran.</p></section>';
 }
 </script></body></html>
