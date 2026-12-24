@@ -508,6 +508,55 @@ label {
 .tvb a:empty {
   display: none !important;
 }
+.tvb label,
+.tvb > b {
+  display: block;
+  margin-top: 12px;
+}
+.tvb .chk {
+  display: flex;
+}
+.chk input {
+  width: 28px;
+  min-height: 28px;
+  height: 28px;
+  accent-color: var(--c2);
+}
+.tvb .ser {
+  margin: 4px 0 12px;
+}
+.tvb .ser li {
+  flex-wrap: nowrap;
+}
+@media (max-width: 600px) {
+  .tvb .ser li {
+    flex-wrap: wrap;
+  }
+  .tvb .ser li select:first-of-type {
+    flex: 1 1 calc(100% - 40px) !important;
+  }
+  .tvb .ser select + select,
+  .tvb .ser li span {
+    margin-left: 30px;
+  }
+}
+.tvb .ser select {
+  flex: 1 1 60%;
+  width: 100%;
+}
+.tvb .ser select + select {
+  flex: 0 0 118px;
+}
+.ans button.a {
+  width: 100%;
+  border: 0;
+}
+.ans button.a:disabled {
+  cursor: default;
+}
+.ans button.ok:disabled {
+  opacity: 1;
+}
 .tvb a {
   display: inline-block;
   background: var(--ink);
@@ -13230,7 +13279,18 @@ var mqtt = (() => {
     }
     let tele = 0, teleOk = false, teleSon = false, rejoue = 0, parti = -1, cache = false, S = mem.get(SS, "qz_partie3"), net = null, tick = 0;
     const sauver = () => mem.set(LS, "qz_biblio", quiz);
-    const garder = () => mem.set(SS, "qz_partie3", S);
+    const garder = () => {
+      mem.set(SS, "qz_partie3", S);
+      mem.set(LS, "qz_reprise", S && { t: Date.now(), S });
+    };
+    const appli = (b) => {
+      try {
+        window.AppTele.partie(b);
+      } catch (e) {
+      }
+    };
+    let dormir = () => {
+    };
     const valides = (t, d) => t.q.filter((q) => d === void 0 || (q.d ? 1 : 0) === d).filter((q) => {
       var _a2;
       return q.t.trim() && ((_a2 = q.o[q.b]) == null ? void 0 : _a2.trim()) && q.o.filter((x) => x.trim()).length > 1;
@@ -13273,7 +13333,7 @@ var mqtt = (() => {
       app.className = "";
       app.innerHTML = `<section class="home"><div><h1>Quiz en direct</h1>
       <p>La télé affiche la question et le chrono, chacun vote sur son téléphone, et vous pilotez depuis cette page.</p>
-      <div class="row" style="margin-top:20px"><button class="go" id="open" style="margin:0">Ouvrir la salle</button><button class="bt tvgo" hidden>${TV}Ouvrir sur la télé</button></div><p class="dt" role="status"></p><p id="msg" role="alert"></p>
+      <div class="row" style="margin-top:20px"><button class="go" id="open" style="margin:0">Ouvrir la salle</button><button class="bt tvgo" hidden>${TV}Ouvrir sur la télé</button></div><p class="dt" role="status"></p><p id="rep"></p><p id="msg" role="alert"></p>
       <form id="fj" class="row" style="margin-top:22px"><label for="cj">Rejoindre une partie</label><input id="cj" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Code" style="width:130px;text-transform:uppercase"><button>Rejoindre</button></form><p id="ej" role="alert"></p>
       ${/Android/.test(navigator.userAgent) && !/QuizApp/.test(navigator.userAgent) ? '<p><a href="quiz.apk">Installer l’appli Android</a></p>' : ""}</div>
       <div class="buzz" aria-hidden="true">${FORMES.map((f, i) => `<i class="c${i}">${f}</i>`).join("")}</div></section>
@@ -13450,6 +13510,24 @@ var mqtt = (() => {
       };
       $("#open").onclick = ouvrir;
       boutonsTele();
+      const R = mem.get(LS, "qz_reprise");
+      if (R && R.S && Date.now() - R.t < 6 * 36e5 && RELAIS[String(R.S.code)[0]]) {
+        const b = document.createElement("button");
+        b.id = "repr";
+        b.textContent = `Reprendre la partie ${R.S.code}`;
+        $("#rep").append(b);
+        b.onclick = () => {
+          S = R.S;
+          if (S.ph == "question" && S.fin < Date.now()) S.fin = Date.now() + 3e3;
+          try {
+            audio();
+          } catch (e) {
+          }
+          brancher(link(RELAIS[S.code[0]]));
+          garder();
+          dessiner();
+        };
+      }
       choix();
       liste();
     }
@@ -13587,6 +13665,14 @@ var mqtt = (() => {
     function brancher(c) {
       net = c;
       veille();
+      dormir = eveil();
+      appli(true);
+      auRetour(c, () => {
+        if (S) {
+          if (S.ph == "question" && reste() <= 0) reveler();
+          else diffuser();
+        }
+      });
       const T = base(S.code);
       const sub = () => {
         off("");
@@ -13598,7 +13684,7 @@ var mqtt = (() => {
       c.on("close", () => S && off("Connexion perdue, nouvelle tentative…"));
       c.on("message", (t, b) => {
         const m = lire(b), id = t.split("/").pop();
-        if (S && m && /^[A-Z0-9]{12}$/.test(id)) recu(id, m);
+        if (S && m && /^[A-Z0-9]{12}$/.test(id) && id !== CHEF) recu(id, m);
       });
       let n = 0;
       tick = horloge(250, () => {
@@ -13731,11 +13817,26 @@ var mqtt = (() => {
       p.append(`Salle ${S.code}. ${teleOk ? teleSon ? "Écran télé connecté, son activé." : "Écran télé connecté, son coupé." : "Aucun écran télé connecté."}`);
     }
     const J = () => Object.values(S.J);
+    const CHEF = "CHEFCHEFCHEF", ouvert = (q) => !!q && !q.z && !manuel(q);
+    const actifs = () => J().filter((j) => !j.chef || ouvert(S.qs[S.i]));
+    function chefJoue(oui, nom) {
+      const p = String(nom || "").replace(/\s+/g, " ").trim().slice(0, 16) || "Chef";
+      mem.set(LS, "qz_chef", { oui, p });
+      if (!oui) delete S.J[CHEF];
+      else {
+        let n = p, x = 2;
+        while (Object.entries(S.J).some(([i, y]) => i !== CHEF && y.p.toLowerCase() == n.toLowerCase())) n = p + " " + x++;
+        S.J[CHEF] = { ...S.J[CHEF] || { s: 0, r: {} }, p: n, chef: 1 };
+      }
+      garder();
+      diffuser();
+      joueurs();
+    }
     const nb = (q) => J().filter((j) => j.r[q]).length;
-    const envoyer = (id, m) => net.publish(base(S.code) + "/u/" + id, JSON.stringify(m), { qos: 1 });
+    const envoyer = (id, m) => id === CHEF || net.publish(base(S.code) + "/u/" + id, JSON.stringify(m), { qos: 1 });
     function etat() {
       var _a2;
-      const e = { ph: S.ph, titre: S.titre, i: S.i, k: S.k, ns: NS, nq: NQ, nom: S.series[S.k], niv: S.niv[S.k], nb: J().length };
+      const e = { ph: S.ph, titre: S.titre, i: S.i, k: S.k, ns: NS, nq: NQ, nom: S.series[S.k], niv: S.niv[S.k], nb: S.ph == "question" ? actifs().length : J().length };
       if (S.ph == "question") {
         const q = S.qs[S.i];
         e.t = q.t;
@@ -13806,7 +13907,7 @@ var mqtt = (() => {
           compte();
         }
         if (j.r[S.i]) envoyer(id, { k: "recu", i: S.i, r: j.r[S.i][0] });
-        if (S.ph == "question" && nb(S.i) >= J().length) setTimeout(() => (S == null ? void 0 : S.ph) == "question" && nb(S.i) >= J().length && reveler(), 700);
+        if (S.ph == "question" && nb(S.i) >= actifs().length) setTimeout(() => (S == null ? void 0 : S.ph) == "question" && nb(S.i) >= actifs().length && reveler(), 700);
       }
     }
     const reste = () => S.bz ? S.bz.reste : Math.max(0, S.fin - Date.now());
@@ -13823,7 +13924,7 @@ var mqtt = (() => {
       S.fin = Date.now() + b.reste;
       S.bz = null;
       garder();
-      if (J().every((j) => S.out.includes(j.p))) return reveler();
+      if (actifs().every((j) => S.out.includes(j.p))) return reveler();
       diffuser();
       dessiner();
     }
@@ -13892,6 +13993,8 @@ var mqtt = (() => {
     }
     function fermer() {
       arret();
+      dormir();
+      appli(false);
       net.publish(base(S.code) + "/h", '{"ph":"ferme"}', { qos: 1 });
       const n = net;
       setTimeout(() => n.end(), 500);
@@ -13911,31 +14014,96 @@ var mqtt = (() => {
     function compte() {
       sale = true;
       const e = $("#cpt");
-      if (e) e.textContent = nb(S.i) + " / " + J().length + " réponses";
+      if (e) e.textContent = nb(S.i) + " / " + actifs().length + " réponses";
     }
     const podium = (n) => `<ol class="rank">${classement().slice(0, n).map((j) => `<li><span>${rang(j.s)}</span><span class="n">${esc(j.p)}</span><span>${pts(j.s)}</span></li>`).join("")}</ol>`;
+    function options() {
+      const A = mem.get(LS, "qz_chef") || {}, cj = $("#cj1"), nom = $("#cjn"), err = (t) => {
+        $("#oer").textContent = t;
+      };
+      if (A.oui && !S.J[CHEF] && !S.vuChef) chefJoue(true, A.p);
+      S.vuChef = 1;
+      cj.checked = !!S.J[CHEF];
+      nom.value = A.p || "";
+      $("#lcj").hidden = !cj.checked;
+      cj.onchange = () => {
+        $("#lcj").hidden = !cj.checked;
+        chefJoue(cj.checked, nom.value);
+        if (cj.checked) nom.focus();
+      };
+      nom.onchange = () => chefJoue(true, nom.value);
+      $("#odu").onchange = (e) => {
+        S.duree = +e.target.value;
+        garder();
+      };
+      const lignes = () => {
+        $("#ose").innerHTML = S.ch.map((c, i) => {
+          var _a2;
+          return `<li><b>${i + 1}</b><select id="ot${i}" data-i="${i}" data-q="t" aria-label="Thème de la série ${i + 1}">${quiz.themes.map((t) => `<option value="${esc(t.id)}" ${t.id === c.t ? "selected" : ""}>${esc(t.nom || "Sans titre")}</option>`).join("")}</select>${((_a2 = theme(c.t)) == null ? void 0 : _a2.buz) ? "<span>Au buzzer</span>" : `<select id="on${i}" data-i="${i}" data-q="n" aria-label="Niveau de la série ${i + 1}">${Object.entries(NIV).map(([k, v]) => `<option value="${k}" ${k === c.n ? "selected" : ""}>${v}</option>`).join("")}</select>`}</li>`;
+        }).join("");
+      };
+      const poser = (ch) => {
+        composer(ch);
+        garder();
+        diffuser();
+        lignes();
+      };
+      lignes();
+      $("#ose").onchange = (e) => {
+        var _a2;
+        const { i, q } = e.target.dataset, v = e.target.value, ch = structuredClone(S.ch), id = e.target.id;
+        err("");
+        if (q == "n") ch[i].n = v;
+        else {
+          const j = ch.findIndex((c, k) => k != i && c.t === v);
+          if (j >= 0) [ch[i], ch[j]] = [ch[j], ch[i]];
+          else ch[i].t = v;
+          if (!pret(theme(v), ch[i].n)) {
+            const n = ["F", "M", "D"].find((n2) => pret(theme(v), n2));
+            if (n) {
+              err(`« ${theme(v).nom} » n’existe qu’au niveau ${NIV[n].toLowerCase()}.`);
+              ch[i].n = n;
+            }
+          }
+        }
+        const faux = ch.find((c) => !pret(theme(c.t), c.n));
+        if (faux) {
+          err(`« ${theme(faux.t).nom} » n’a pas assez de questions pour ce niveau.`);
+          lignes();
+        } else poser(ch);
+        (_a2 = $("#" + id)) == null ? void 0 : _a2.focus();
+      };
+      $("#autres").onclick = () => {
+        err("");
+        poser(tirer(S.ch.map((c) => c.n), S.ch.map((c) => c.t), S.ch.map((c) => musical(theme(c.t)))));
+      };
+    }
     function dessiner() {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c, _d;
       app.className = "host";
-      const q = S.qs[S.i], ou = `Série ${S.k + 1}, ${esc(S.series[S.k])} : question ${S.i % NQ + 1} sur ${NQ}`;
+      const q = S.qs[S.i], chef = S.J[CHEF] && ouvert(q), mien = chef ? (_a2 = S.J[CHEF].r[S.i]) == null ? void 0 : _a2[0] : null, ou = `Série ${S.k + 1}, ${esc(S.series[S.k])} : question ${S.i % NQ + 1} sur ${NQ}`;
       const adresse = adr() + "#" + S.code;
       if (S.ph == "salon") {
         app.innerHTML = `<section class="lobby"><div class="qr">${qrSvg(adresse)}<p>${esc(adresse)}</p></div>
         <div style="display:grid;gap:16px"><h1>${esc(S.titre)}</h1><p>Scannez le QR code avec l’appareil photo de votre téléphone, puis choisissez un pseudo.</p>
         <div><p>Code de la salle</p><p class="big code">${S.code}</p></div>
         <div class="row"><button class="go" id="go">Lancer le quiz</button><button id="fin">Fermer la salle</button></div>
-        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent) && !/QuizApp\/3/.test(navigator.userAgent) ? "<p>" + (/QuizApp/.test(navigator.userAgent) ? '<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>' : 'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>') + "</p>" : ""}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>. Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus.</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/QuizApp/.test(navigator.userAgent) ? "" : "Ouvrir l’écran télé"}</a></p></div>
-        <div><h2>5 séries de 10 questions</h2><ol class="prog">${S.series.map((n, i) => `<li class="c${i % 4}">${i + 1}. ${esc(n)} (${S.niv[i].toLowerCase()})</li>`).join("")}</ol><button id="autres" style="margin-top:12px">Tirer d’autres thèmes</button></div>
+        <div class="tvb"><h2>Afficher sur une télé</h2><p><button class="bt tvgo" hidden>${TV}Envoyer sur la télé</button></p><p class="dt" role="status"></p>${/Android/.test(navigator.userAgent) && !/QuizApp\/4/.test(navigator.userAgent) ? "<p>" + (/QuizApp/.test(navigator.userAgent) ? '<a href="http://nagarack.github.io/quiz/quiz.apk">Mettre à jour l’appli</a>' : 'Télé Samsung ou LG ? <a href="quiz.apk">Installer l’appli</a>') + "</p>" : ""}<p>Sans envoi : sur la télé, ouvrez <b>${esc(adr())}#tv</b> et tapez le code <b>${S.code}</b>.${/Android|iPhone|iPad/.test(navigator.userAgent) ? "" : " Si la télé est branchée à cet ordinateur, ouvrez l’écran télé et glissez la fenêtre dessus."}</p><p><a href="${esc(adr())}#tv${S.code}" target="_blank" rel="noopener">${/Android|iPhone|iPad/.test(navigator.userAgent) ? "" : "Ouvrir l’écran télé"}</a></p></div>
+        <div class="tvb"><h2>Options de la partie</h2><p>Modifiables jusqu’au lancement.</p>
+          <label class="row chk"><input type="checkbox" id="cj1"> Je joue aussi</label>
+          <label id="lcj">Mon pseudo<input id="cjn" maxlength="16" autocomplete="off"></label>
+          <label>Temps par question<select id="odu">${[10, 15, 20, 30, 45, 60].map((d) => `<option value="${d}" ${d === S.duree ? "selected" : ""}>${d} secondes</option>`).join("")}</select></label>
+          <b>5 séries de 10 questions</b><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></div>
         <div><h2 id="nbj" aria-live="polite"></h2><div class="ppl" id="ppl"></div></div></div></section>`;
         joueurs();
-        $("#autres").onclick = () => {
-          composer(tirer(S.ch.map((c) => c.n), S.ch.map((c) => c.t), S.ch.map((c) => musical(theme(c.t)))));
-          garder();
-          dessiner();
-        };
+        options();
         $("#ppl").onclick = (e) => {
           const id = e.target.dataset.id;
-          if (id) {
+          if (id === CHEF) {
+            chefJoue(false, S.J[CHEF].p);
+            $("#cj1").checked = false;
+            $("#lcj").hidden = true;
+          } else if (id) {
             delete S.J[id];
             garder();
             envoyer(id, { k: "exclu" });
@@ -13948,7 +14116,7 @@ var mqtt = (() => {
       }
       if (S.ph == "serie") {
         app.innerHTML = `<div class="row"><b>Série ${S.k + 1} sur ${NS}</b><button class="go sp" id="go">Commencer la série</button></div>
-        <div class="intro c${S.k % 4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.qs[S.k * NQ].z || manuel(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>' + (S.qs[S.k * NQ].z || ((_a2 = S.pl) == null ? void 0 : _a2[S.k]) ? '<p style="margin-top:16px"><a class="spo" href="' + esc(((_b2 = S.pl) == null ? void 0 : _b2[S.k]) || "https://open.spotify.com/") + '" target="_blank" rel="noopener">' + (((_c = S.pl) == null ? void 0 : _c[S.k]) ? "Ouvrir la playlist" : "Ouvrir Spotify") + "</a></p>" : "") : ""}</div>${S.k ? `<h2>Classement après ${pl(S.k, "série")}</h2>${podium(5)}` : ""}`;
+        <div class="intro c${S.k % 4}"><h1>${esc(S.series[S.k])}</h1><p style="font-size:26px;font-weight:600;margin-top:16px">${nivTxt(S.niv[S.k])}</p>${S.J[CHEF] && !ouvert(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Vous ne jouez pas cette série : vous verriez les réponses.</p>' : ""}${S.qs[S.k * NQ].z || manuel(S.qs[S.k * NQ]) ? '<p style="margin-top:12px">Ouvrez votre appli de musique. Cachez son écran et cette page aux joueurs.</p>' + (S.qs[S.k * NQ].z || ((_b2 = S.pl) == null ? void 0 : _b2[S.k]) ? '<p style="margin-top:16px"><a class="spo" href="' + esc(((_c = S.pl) == null ? void 0 : _c[S.k]) || "https://open.spotify.com/") + '" target="_blank" rel="noopener">' + (((_d = S.pl) == null ? void 0 : _d[S.k]) ? "Ouvrir la playlist" : "Ouvrir Spotify") + "</a></p>" : "") : ""}</div>${S.k ? `<h2>Classement après ${pl(S.k, "série")}</h2>${podium(5)}` : ""}`;
       }
       if (S.ph == "attente") {
         const t = aLancer(q);
@@ -13961,7 +14129,7 @@ var mqtt = (() => {
       }
       if (S.ph == "question") {
         app.innerHTML = `<div class="row"><b>${ou}</b><b id="cpt" class="sp"></b></div><div class="bar"><i id="tps"></i></div>
-        <h1 class="ask">${q.z ? S.bz ? esc(S.bz.nom) + " a buzzé" : "Lancez un titre, puis attendez le buzzer" : esc(q.t)}</h1>${q.z && S.bz ? '<p>Mettez la musique en pause et écoutez la réponse.</p><div class="jug"><button data-p="1000" class="c2">Titre et artiste<br>1 000 points</button><button data-p="500" class="c1">Un seul des deux<br>500 points</button><button data-p="0" class="c0">Faux<br>Les autres continuent</button></div>' : ""}<div class="ans">${q.o.map((o, k) => `<div class="a c${k}">${FORMES[k]}<span>${esc(o)}</span></div>`).join("")}</div>
+        <h1 class="ask">${q.z ? S.bz ? esc(S.bz.nom) + " a buzzé" : "Lancez un titre, puis attendez le buzzer" : esc(q.t)}</h1>${q.z && S.bz ? '<p>Mettez la musique en pause et écoutez la réponse.</p><div class="jug"><button data-p="1000" class="c2">Titre et artiste<br>1 000 points</button><button data-p="500" class="c1">Un seul des deux<br>500 points</button><button data-p="0" class="c0">Faux<br>Les autres continuent</button></div>' : ""}<div class="ans">${q.o.map((o, k) => chef ? `<button class="a c${k} ${mien == null ? "" : mien === k ? "ok" : "no"}" data-k="${k}" ${mien == null ? "" : "disabled"}>${FORMES[k]}<span>${esc(o)}</span></button>` : `<div class="a c${k}">${FORMES[k]}<span>${esc(o)}</span></div>`).join("")}</div>${chef ? `<p id="moi" role="status">${mien == null ? "Touchez votre réponse." : "Votre réponse est enregistrée."}</p>` : ""}
         <div class="row"><b class="big" id="sec" style="font-size:32px"></b>${q.a || q.m ? '<button id="rj">Réécouter</button><span id="mson" role="status"></span>' : ""}<button class="sp" id="go">${q.z ? "Personne ne trouve" : "Voir la réponse"}</button></div>`;
         if ($("#rj")) $("#rj").onclick = () => {
           $("#mson").textContent = "";
@@ -13973,6 +14141,17 @@ var mqtt = (() => {
         if ($(".jug")) $(".jug").onclick = (e) => {
           const b = e.target.closest("button");
           if (b) juger(+b.dataset.p);
+        };
+        if (chef) $(".ans").onclick = (e) => {
+          const b = e.target.closest("button");
+          if (!b || S.J[CHEF].r[S.i] || S.ph != "question") return;
+          recu(CHEF, { k: "rep", i: S.i, r: +b.dataset.k });
+          if (!S.J[CHEF].r[S.i]) return;
+          document.querySelectorAll(".ans button").forEach((x) => {
+            x.disabled = true;
+            x.classList.add(x === b ? "ok" : "no");
+          });
+          $("#moi").textContent = "Votre réponse est enregistrée.";
         };
         if (q.z) $("#cpt").textContent = S.out.length ? "Éliminés : " + S.out.join(", ") : "";
         else compte();
@@ -13996,7 +14175,7 @@ var mqtt = (() => {
         }).length);
         app.innerHTML = `<div class="row"><b>${ou}</b><button class="go sp" id="go">${S.i + 1 < S.qs.length ? (S.i + 1) % NQ ? "Question suivante" : "Série suivante" : "Voir le podium"}</button></div><h1>${q.z ? gagne(S.gain) : esc(q.t)}</h1>
         <div class="ans">${q.o.map((o, k) => `<div class="a c${k} ${k === q.b ? "ok" : "no"}">${FORMES[k]}<span>${esc(o)}</span><b>${v[k]}</b></div>`).join("")}</div>
-        <h2>Classement</h2>${podium(5)}`;
+        ${chef ? `<p><b>${mien == null ? "Vous n’avez pas répondu." : mien === q.b ? "Bonne réponse, + " + pts(S.J[CHEF].r[S.i][1]) : "Raté pour vous."}</b></p>` : ""}<h2>Classement</h2>${podium(5)}`;
       }
       if (S.ph == "fin") {
         const p = classement().filter((j) => rang(j.s) == 1).map((j) => j.p);
@@ -14103,8 +14282,8 @@ var mqtt = (() => {
         else if ((["reponse", "fin"].includes(E == null ? void 0 : E.ph) || (E == null ? void 0 : E.ph) == "serie" && E.i >= 0) && (!B || B.i !== E.i || B.ph !== E.ph)) pub({ k: "salut", p: M.p });
         off(dans && (!net.connected || Date.now() - vu > 2e4) ? "Connexion interrompue, nouvelle tentative…" : "");
       }, 2500);
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && dans && !fini) pub({ k: "salut", p: M.p });
+      auRetour(net, () => {
+        if (dans && !fini) pub({ k: "salut", p: M.p });
       });
     }
     function prive(m) {
@@ -14229,6 +14408,7 @@ var mqtt = (() => {
     veille();
     const net = link(RELAIS[code2[0]]), ping = () => !fini && net.connected && net.publish(T + "/p/" + id, JSON.stringify({ k: "tv", son: sonOk }));
     net.on("connect", () => net.subscribe(T + "/tv", { qos: 1 }, ping));
+    auRetour(net, ping);
     net.on("message", (t, b) => {
       const m = lire(b);
       if (!m || fini) return;
@@ -15073,6 +15253,39 @@ var mqtt = (() => {
   const lienOk = (l) => typeof l == "string" && /^https:\/\/(open\.spotify\.com|spotify\.link)\/[\w\/-]+$/.test(l);
   const lien = (q, t) => lienOk(q.l) ? q.l : "https://open.spotify.com/search/" + encodeURIComponent(t.replace(/[,()’]/g, " ").replace(/\s+/g, " ").trim());
   const nivTxt = (n) => n === "Au buzzer" ? n : "Niveau " + String(n || "").toLowerCase();
+  const eveil = () => {
+    let o = null;
+    const f = () => {
+      if (document.hidden && !o && AC && AC.state === "running") {
+        const g = AC.createGain();
+        o = AC.createOscillator();
+        o.frequency.value = 30;
+        g.gain.value = 15e-4;
+        o.connect(g).connect(AC.destination);
+        o.start();
+      } else if (!document.hidden && o) {
+        o.stop();
+        o = null;
+      }
+    };
+    document.addEventListener("visibilitychange", f);
+    return () => {
+      document.removeEventListener("visibilitychange", f);
+      if (o) {
+        o.stop();
+        o = null;
+      }
+    };
+  };
+  const auRetour = (net, f) => {
+    const g = () => {
+      if (document.hidden || net.disconnecting) return;
+      if (net.connected) f();
+      else net.reconnect();
+    };
+    document.addEventListener("visibilitychange", g);
+    addEventListener("online", g);
+  };
   const base = (c) => "quizdirect/v1/" + c;
   addEventListener("hashchange", () => location.reload());
   const bonCode = (c) => /^[A-Z0-9]{6}$/.test(c) && !!RELAIS[c[0]];

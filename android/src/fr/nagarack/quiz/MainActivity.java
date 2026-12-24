@@ -7,7 +7,9 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.hardware.display.DisplayManager;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Display;
 import android.view.WindowManager;
@@ -30,6 +32,7 @@ import java.util.List;
 public class MainActivity extends Activity {
     static final String SITE = "https://nagarack.github.io/quiz/";
     static final int FICHIER = 1;
+    static final String NOTIF = "android.permission.POST_NOTIFICATIONS";
     WebView web;
     ValueCallback<Uri[]> choix;
     String urlTele;
@@ -43,12 +46,14 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(0xFFFFCF1A);
         setContentView(web);
+        // API 26 : ne pas affaiblir la page quand l'appli n'est plus à l'écran (2 = RENDERER_PRIORITY_IMPORTANT)
+        try { WebView.class.getMethod("setRendererPriorityPolicy", int.class, boolean.class).invoke(web, 2, false); } catch (Exception e) { /* Android 7 */ }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " QuizApp/3");
+        s.setUserAgentString(s.getUserAgentString() + " QuizApp/4");
         web.addJavascriptInterface(new Pont(), "AppTele");
         ecrans = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
@@ -88,6 +93,15 @@ public class MainActivity extends Activity {
 
     /** Appelé par la page du quiz : « Envoyer sur la télé ». */
     final class Pont {
+        /** La partie commence ou finit : on la garde active même si l'appli passe en arrière-plan. */
+        @JavascriptInterface public void partie(final boolean enCours) {
+            runOnUiThread(new Runnable() { public void run() {
+                Intent i = new Intent(MainActivity.this, PartieService.class);
+                if (!enCours) { stopService(i); return; }
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(NOTIF) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{NOTIF}, 2);
+                PartieService.lancer(MainActivity.this, i);
+            } });
+        }
         @JavascriptInterface public void envoyer(final String code) {
             if (code == null || !code.matches("[A-Z0-9]{6}")) return;
             runOnUiThread(new Runnable() { public void run() { urlTele = SITE + "#tv" + code; if (deuxiemeEcran()) return;
@@ -178,5 +192,5 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
-    @Override protected void onDestroy() { if (recherche != null) recherche.arreter(); if (ecran != null) ecran.dismiss(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { stopService(new Intent(this, PartieService.class)); if (recherche != null) recherche.arreter(); if (ecran != null) ecran.dismiss(); web.destroy(); super.onDestroy(); }
 }
