@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " QuizApp/4");
+        s.setUserAgentString(s.getUserAgentString() + " QuizApp/5");
         web.addJavascriptInterface(new Pont(), "AppTele");
         ecrans = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         ecrans.registerDisplayListener(new DisplayManager.DisplayListener() {
@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("audio/*");
+                if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try { startActivityForResult(i, FICHIER); }
                 catch (Exception e) { choix = null; return false; }
                 return true;
@@ -184,7 +185,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int res, Intent d) {
         if (code != FICHIER || choix == null) return;
-        choix.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, d));
+        Uri[] u = WebChromeClient.FileChooserParams.parseResult(res, d);
+        if (res == RESULT_OK && d != null && d.getClipData() != null) {
+            u = new Uri[d.getClipData().getItemCount()];
+            for (int i = 0; i < u.length; i++) u[i] = d.getClipData().getItemAt(i).getUri();
+        }
+        choix.onReceiveValue(u);
         choix = null;
     }
 
