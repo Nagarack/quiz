@@ -1138,6 +1138,34 @@ label {
   display: grid;
   gap: 6px;
 }
+.quit {
+  justify-self: center;
+  margin-top: 18px;
+  opacity: .8;
+  font-size: 15px;
+}
+#ferm,
+#stop {
+  margin-top: 8px;
+}
+#rep button {
+  margin: 4px 0;
+}
+#souci {
+  position: fixed;
+  inset: auto 12px 12px;
+  z-index: 9;
+  background: var(--c0);
+  color: #fff;
+  border-radius: 18px;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+#souci button {
+  background: var(--paper);
+  color: var(--ink);
+}
 #c321 {
   position: fixed;
   top: 0;
@@ -16089,7 +16117,27 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         const b = document.createElement("button");
         b.id = "repr";
         b.textContent = `Reprendre la partie ${R.S.code}`;
-        $("#rep").append(b);
+        {
+          const x = document.createElement("button");
+          x.id = "ferx";
+          x.textContent = "Fermer cette salle";
+          $("#rep").append(b, " ", x);
+          let sr = 0;
+          x.onclick = () => {
+            if (!sr) {
+              sr = 1;
+              x.textContent = "Confirmer la fermeture";
+              setTimeout(() => {
+                sr = 0;
+                if (x.isConnected) x.textContent = "Fermer cette salle";
+              }, 4e3);
+              return;
+            }
+            fermerReste(R, (t) => {
+              $("#rep").textContent = t;
+            });
+          };
+        }
         b.onclick = () => {
           S = R.S;
           NS = S.ns || 5;
@@ -16372,7 +16420,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       });
     }
     let sale = false, epT = 0, t0 = Date.now(), vuAbs = "";
-    const vuP = /* @__PURE__ */ new Map(), la = (id) => id === CHEF || Date.now() - Math.max(vuP.get(id) || 0, t0) < 22e3, presents = () => Object.keys(S.J).filter(la), absents = () => Object.keys(S.J).filter((i) => !la(i)).map((i) => S.J[i].p);
+    const vuP = /* @__PURE__ */ new Map(), la = (id) => {
+      var _a2;
+      return id === CHEF || !((_a2 = S.J[id]) == null ? void 0 : _a2.parti) && Date.now() - Math.max(vuP.get(id) || 0, t0) < 22e3;
+    }, presents = () => Object.keys(S.J).filter(la), absents = () => Object.keys(S.J).filter((i) => !la(i) && !S.J[i].parti).map((i) => S.J[i].p);
     function guetter() {
       const a = absents().join("|");
       if (a !== vuAbs) {
@@ -16758,12 +16809,25 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
             b.textContent = "Arrêter la partie";
           }, 4e3);
         };
-        p.append(b);
+        const f = document.createElement("button");
+        f.id = "ferm";
+        f.textContent = "Fermer la salle";
+        let sf = 0;
+        f.onclick = () => {
+          if (sf) return fermer();
+          sf = 1;
+          f.textContent = "Confirmer : tout le monde sort";
+          setTimeout(() => {
+            sf = 0;
+            f.textContent = "Fermer la salle";
+          }, 4e3);
+        };
+        p.append(b, " ", f);
       }
     }
-    const J = () => Object.values(S.J);
+    const J = () => Object.values(S.J).filter((j) => !j.parti);
     const CHEF = "CHEFCHEFCHEF", ouvert = (q) => !!q && !q.z && !manuel(q);
-    const actifs = () => Object.entries(S.J).filter(([i, j]) => (!j.chef || ouvert(S.qs[S.i])) && (la(i) || j.r[S.i])).map((x) => x[1]);
+    const actifs = () => Object.entries(S.J).filter(([i, j]) => !j.parti && (!j.chef || ouvert(S.qs[S.i])) && (la(i) || j.r[S.i])).map((x) => x[1]);
     function chefJoue(oui, nom) {
       const p = String(nom || "").replace(/\s+/g, " ").trim().slice(0, 16) || "Chef";
       mem.set(LS, "qz_chef", { oui, p });
@@ -16926,7 +16990,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       if (S && (net == null ? void 0 : net.connected)) net.publish(base(S.code) + "/h", JSON.stringify(etat()));
       diffTele();
     }
-    const classement = () => Object.entries(S.J).map(([id, j]) => ({ id, ...j })).sort((a, b) => b.s - a.s);
+    const classement = () => Object.entries(S.J).filter((x) => !x[1].parti).map(([id, j]) => ({ id, ...j })).sort((a, b) => b.s - a.s);
     const gain = (j) => {
       var _a2, _b2;
       let g = 0;
@@ -16946,7 +17010,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       envoyer(id, { k: "bilan", ...S.ph == "reponse" ? { qt: surQ(40) } : {}, feu: r && r[1] > 0 && r[2] > 2 ? r[2] : 0, e: j.e, i: S.i, ph: S.ph, jk: j.jk || {}, ok: !!r && (S.qs[S.i].ty ? !!r[3] : r[0] === S.qs[S.i].b), rep: !!r, g: r ? r[1] : 0, s: j.s, rg: rang(j.s), nb: J().length, b: solu(S.qs[S.i]), z: S.qs[S.i].z, gain: S.gain, ...S.ph == "theme" || S.ph == "fin" ? { top: tableau(40), gs: gain(j), bs: bons(j), mv: mouv(j) } : {}, ...S.ph == "mjb" ? { mr: S.mg.p[id] || [0, null, 0], top: resMini().slice(0, 40), gen: genMini(40), mv: mvMini(id) } : {} });
     }
     function recu(id, m) {
-      var _a2, _b2, _c;
+      var _a2, _b2, _c, _d;
       if (m.k == "tvr") {
         if (tl && tl.id === id && tl.pc.signalingState === "have-local-offer") tl.pc.setRemoteDescription({ type: "answer", sdp: String(m.sdp) }).catch(() => {
         });
@@ -16979,6 +17043,28 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         vuP.set(id, Date.now());
       }
       if (m.k == "la") return;
+      if (m.k == "bye" && j) {
+        if (id === S.sec) S.sec = "";
+        (_a2 = S.prets) == null ? true : delete _a2[id];
+        if (S.vp) delete S.vp[id];
+        if (/^(salon|pret)$/.test(S.ph)) {
+          delete S.J[id];
+          delete PHO[id];
+          gardePh();
+        } else if (S.ph == "fin") j.va = 1;
+        else j.parti = 1;
+        garder();
+        envoyer(id, { k: "bye" });
+        if (S.ph == "salon") joueurs();
+        else if (S.ph == "pret") dessiner();
+        else if (S.ph == "question" && !S.qs[S.i].z) compte();
+        return diffuser();
+      }
+      if (m.k == "salut" && j && (j.parti || j.va)) {
+        delete j.parti;
+        delete j.va;
+        garder();
+      }
       if (m.k == "secpk" && j && id === S.sec && m.pk) {
         secPk = { id, pk: String(m.pk) };
         secSale = true;
@@ -16992,7 +17078,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           if (J().length >= 300) return envoyer(id, { k: "plein" });
           const p = String(m.p || "").replace(/\s+/g, " ").trim().slice(0, 16) || "Joueur";
           let nom = p, x = 2;
-          while (J().some((y) => y.p.toLowerCase() == nom.toLowerCase())) nom = p + " " + x++;
+          while (Object.values(S.J).some((y) => y.p.toLowerCase() == nom.toLowerCase())) nom = p + " " + x++;
           vuP.set(id, Date.now());
           j = S.J[id] = { p: nom, s: 0, r: {} };
           {
@@ -17008,7 +17094,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           const e = eqDuCode(m.c);
           if (e >= 0 && e !== j.e) dansEq(id, e);
         }
-        envoyer(id, { k: "ok", jk: j.jk || {}, e: j.e, ce: codeEq(j.e), p: j.p, r: (_b2 = (_a2 = j.r[S.i]) == null ? void 0 : _a2[0]) != null ? _b2 : null, i: S.i });
+        envoyer(id, { k: "ok", jk: j.jk || {}, e: j.e, ce: codeEq(j.e), p: j.p, r: (_c = (_b2 = j.r[S.i]) == null ? void 0 : _b2[0]) != null ? _c : null, i: S.i });
         net.publish(base(S.code) + "/u/" + id, JSON.stringify({ k: "etat", e: etat() }), { qos: 1 });
         if (["serie", "reponse", "theme", "fin", "mjb"].includes(S.ph) && S.i >= 0) bilan(id);
       }
@@ -17070,7 +17156,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
             let p = m.r === q.b ? Math.max(10, Math.round(1e3 * part)) : 0, n = 0;
             if (p) {
               if (double(S.i)) p *= 2;
-              if (((_c = j.jk) == null ? void 0 : _c.x2) === S.i) p *= 2;
+              if (((_d = j.jk) == null ? void 0 : _d.x2) === S.i) p *= 2;
               if (S.bo) {
                 n = 1 + feu(j);
                 if (n > 2) p += 100;
@@ -17125,7 +17211,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       }
     }
     let amiH = "";
-    const victime = (id) => Object.entries(S.J).filter(([i, j]) => i !== id && !(S.eq && j.e === S.J[id].e)).sort((a, b) => b[1].s - a[1].s)[0];
+    const victime = (id) => Object.entries(S.J).filter(([i, j]) => i !== id && !j.parti && !(S.eq && j.e === S.J[id].e)).sort((a, b) => b[1].s - a[1].s)[0];
     function joker(id, k, i) {
       const j = S.J[id], q = S.qs[S.i], non = (t) => envoyer(id, { k: "jkno", t, jk: j.jk || {} });
       if (S.jo === false || !JK[k] || S.ph != "question" || i !== S.i || q.z) return;
@@ -17220,7 +17306,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     let stopMini = () => {
     };
     const finis = () => `${Object.keys(S.mg.r).filter((x) => S.J[x]).length} sur ${presents().length} ont fini`;
-    const resMini = () => Object.entries(S.mg.p || {}).filter(([id]) => S.J[id]).map(([id, x]) => [S.J[id].p, mjTxt(S.mg.g, x[1]), x[0], x[2]]).sort((a, b) => (a[3] || 999) - (b[3] || 999));
+    const resMini = () => Object.entries(S.mg.p || {}).filter(([id]) => S.J[id] && !S.J[id].parti).map(([id, x]) => [S.J[id].p, mjTxt(S.mg.g, x[1]), x[0], x[2]]).sort((a, b) => (a[3] || 999) - (b[3] || 999));
     const mvMini = (id) => {
       const g = (x) => {
         var _a2, _b2;
@@ -17255,7 +17341,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function finMini() {
       if (S.ph != "mj") return;
       stopMini();
-      const R = Object.entries(S.mg.r).filter(([id, s]) => S.J[id] && s !== null && s > 0), n = R.length;
+      const R = Object.entries(S.mg.r).filter(([id, s]) => S.J[id] && !S.J[id].parti && s !== null && s > 0), n = R.length;
       S.mg.p = {};
       for (const id in S.J) {
         const s = S.mg.r[id], rg = R.some((x) => x[0] === id) ? 1 + R.filter((x) => x[1] > s).length : 0, p = rg ? n < 2 ? 1e3 : Math.round(1e3 - 800 * (rg - 1) / (n - 1)) : 0;
@@ -17491,9 +17577,43 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       H.push({ t: Date.now(), J: classement().slice(0, 60).map((j) => [j.p, j.s, rang(j.s)]) });
       mem.set(LS, "qz_soirees", H.slice(-100));
     }
+    function nouvelle() {
+      arret();
+      stopMini();
+      S.vus = [...S.vus || [], ...S.ch.map((c) => c.t)];
+      if (S.vus.length + NS > quiz.themes.length) S.vus = S.ch.map((c) => c.t);
+      const nv = S.ch.map((c) => c.n), bon = (ch2) => ch2.length === NS && ch2.every((c) => pret(theme(c.t), c.n));
+      let ch = tirer(nv, S.vus, S.ch.map((c) => musical(theme(c.t))));
+      if (!bon(ch)) ch = tirer(nv, S.vus);
+      if (!bon(ch)) ch = tirer(Array(NS).fill("M"));
+      for (const i in S.J) if (S.J[i].parti || S.J[i].va) delete S.J[i];
+      S.mg = null;
+      S.bz = null;
+      S.out = [];
+      S.gain = null;
+      S.go3 = S.pause = "";
+      S.cdk = null;
+      S.prets = {};
+      S.pz = false;
+      S.vp = {};
+      S.vl = [];
+      S.susp = false;
+      S.ph = "salon";
+      S.i = -1;
+      S.k = 0;
+      composer(ch);
+      J().forEach(raz);
+      S.fait = false;
+      S.sg = {};
+      S.vlt = {};
+      garder();
+      diffuser();
+      dessiner();
+    }
     function annuler() {
       arret();
       stopMini();
+      for (const i in S.J) if (S.J[i].parti) delete S.J[i];
       S.mg = null;
       S.go3 = S.pause = "";
       S.prets = {};
@@ -17558,26 +17678,68 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     }
     function fermer() {
       var _a2;
-      (_a2 = $("#pz")) == null ? void 0 : _a2.remove();
-      arret();
-      fond2("");
-      stopMini();
-      try {
-        tl == null ? void 0 : tl.pc.close();
-      } catch (e) {
-      }
+      const x = (f) => {
+        try {
+          f();
+        } catch (e) {
+        }
+      }, n = net, c = S && S.code, m = JSON.stringify({ ph: "ferme", ep: S && S.ep || 0 });
+      x(() => {
+        var _a3;
+        return (_a3 = $("#pz")) == null ? void 0 : _a3.remove();
+      });
+      x(() => arret());
+      x(() => fond2(""));
+      x(() => stopMini());
+      x(() => tl == null ? void 0 : tl.pc.close());
       tl = null;
-      dormir();
-      appli(false);
-      net.publish(base(S.code) + "/h", JSON.stringify({ ph: "ferme", ep: S.ep || 0 }), { qos: 1 });
-      const n = net;
-      setTimeout(() => n.end(), 500);
-      tick();
-      net.publish(base(S.code) + "/tv", JSON.stringify({ ph: "ferme", ep: S.ep || 0 }), { qos: 1 });
+      x(() => dormir());
+      x(() => appli(false));
+      x(() => tick && tick());
+      if (n && c) {
+        x(() => n.publish(base(c) + "/h", m, { qos: 1 }));
+        x(() => n.publish(base(c) + "/tv", m, { qos: 1 }));
+        setTimeout(() => x(() => n.end()), 600);
+      }
+      net = null;
       S = null;
       garder();
-      off("");
+      x(() => off(""));
+      (_a2 = $("#souci")) == null ? void 0 : _a2.remove();
       accueil();
+    }
+    function souci() {
+      if (!S || $("#souci")) return;
+      const d = document.createElement("div");
+      d.id = "souci";
+      d.setAttribute("role", "alert");
+      d.innerHTML = '<b>Un problème est survenu.</b><div class="row"><button data-x="r">Recharger la page</button><button data-x="f">Fermer la salle</button><button data-x="i">Ignorer</button></div>';
+      d.onclick = (e) => {
+        const k = e.target.dataset.x;
+        if (k == "r") location.reload();
+        if (k == "i") d.remove();
+        if (k == "f") fermer();
+      };
+      document.body.append(d);
+    }
+    addEventListener("error", (e) => {
+      if (e.error) souci();
+    });
+    async function fermerReste(R, dit2) {
+      dit2("Fermeture…");
+      const c = relier2(), ok = await new Promise((r) => {
+        c.once("connect", () => r(true));
+        setTimeout(() => r(false), 8e3);
+      });
+      if (ok) {
+        const m = JSON.stringify({ ph: "ferme", ep: R.S.ep || 0 });
+        await new Promise((r) => setTimeout(r, 400));
+        for (const x of ["/h", "/tv"]) c.publish(base(R.S.code) + x, m, { qos: 1 });
+      }
+      setTimeout(() => c.end(), 800);
+      mem.set(LS, "qz_reprise", null);
+      mem.set(SS, "qz_partie3", null);
+      dit2(ok ? `La salle ${R.S.code} est fermée.` : "Salle oubliée ici. Sans Internet, les joueurs ne sont pas prévenus.");
     }
     function joueurs() {
       var _a2;
@@ -17960,7 +18122,13 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       } else if (S.ph == "fin") {
         const p = classement().filter((j) => rang(j.s) == 1).map((j) => j.p);
         app.innerHTML = `<h1>${S.eq ? gagnants(equipes()) : (p.length > 1 ? "Égalité : " : "Victoire de ") + esc(p.join(", "))}</h1>${bandeEq(equipes(), (_i = S.J[CHEF]) == null ? void 0 : _i.e)}<h2>Classement final</h2>${lignesRang(tableau(300), false, (_j = S.J[CHEF]) == null ? void 0 : _j.p)}${palmares().length ? `<h2>Palmarès</h2>${lignesPal(palmares())}` : ""}<div class="ecart" id="ecf">${zoneEcart()}</div>${historique().length ? `<details class="tvb"><summary>Classement de vos soirées</summary>${lignesHis(historique().slice(0, 20))}</details>` : ""}
-        <div class="row"><button class="go" id="re">Rejouer avec d’autres thèmes</button><button id="fin">Fermer la salle</button></div>`;
+        <div class="row"><button id="fin">Fermer la salle</button></div>`;
+        {
+          const c = document.createElement("div");
+          c.id = "cmd";
+          c.innerHTML = '<button id="re">Choisir les thèmes</button><button class="go" id="vite">Relancer une partie</button>';
+          app.append(c);
+        }
         $("#fin").onclick = fermer;
         {
           const z = $("#ecf");
@@ -17968,20 +18136,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
             z.innerHTML = zoneEcart();
           });
         }
-        $("#re").onclick = () => {
-          S.ph = "salon";
-          S.i = -1;
-          S.k = 0;
-          S.vus = [...S.vus || [], ...S.ch.map((c) => c.t)];
-          if (S.vus.length + NS > quiz.themes.length) S.vus = S.ch.map((c) => c.t);
-          composer(tirer(S.ch.map((c) => c.n), S.vus, S.ch.map((c) => musical(theme(c.t)))));
-          J().forEach(raz);
-          S.fait = false;
-          S.sg = {};
-          S.vlt = {};
-          garder();
-          diffuser();
-          dessiner();
+        $("#re").onclick = () => nouvelle();
+        $("#vite").onclick = () => {
+          nouvelle();
+          suite();
         };
       }
       pied();
@@ -18037,8 +18195,13 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     chargerCast();
     if (S && RELAIS[S.code[0]]) {
       NS = S.ns || 5;
-      brancher(relier2());
-      dessiner();
+      try {
+        brancher(relier2());
+        dessiner();
+      } catch (e) {
+        console.error(e);
+        souci();
+      }
     } else accueil();
   }, joueur2 = function(code2, inv) {
     const K = "qz_j_" + code2;
@@ -18075,8 +18238,36 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     const T = base(code2), pub = (m) => (net == null ? void 0 : net.connected) && net.publish(T + "/p/" + M.id, JSON.stringify(m), { qos: 1 });
     const carte = (h) => {
       app.className = "";
-      app.innerHTML = `<section class="ph">${h}</section>`;
+      app.innerHTML = `<section class="ph">${h}${dans && !fini ? '<button class="cl quit">Quitter la partie</button>' : ""}</section>`;
+      const b = $(".quit");
+      if (b) {
+        let sur = 0;
+        b.onclick = () => {
+          if (sur) return quitter();
+          sur = 1;
+          b.textContent = "Confirmer : quitter";
+          setTimeout(() => {
+            sur = 0;
+            if (b.isConnected) b.textContent = "Quitter la partie";
+          }, 4e3);
+        };
+      }
     };
+    const accueilJ = '<button class="cl" onclick="location.href=location.pathname+location.search">Retour à l’accueil</button>';
+    function quitter() {
+      var _a;
+      pub({ k: "bye" });
+      dans = false;
+      fini = true;
+      secS = null;
+      off("");
+      vote();
+      (_a = $("#rel")) == null ? void 0 : _a.remove();
+      const n = net;
+      setTimeout(() => n.end(), 700);
+      carte('<h1>Vous avez quitté la partie</h1><p>Si vous revenez avant la fin, vous retrouvez vos points.</p><button class="go" id="rev">Revenir dans la partie</button>' + accueilJ);
+      $("#rev").onclick = () => location.reload();
+    }
     function entree(msg = "") {
       vue = "";
       carte(`<h1>Rejoindre le quiz</h1><form id="f" style="display:grid;gap:14px">${boutonPhoto()}<label for="pseudo">Votre pseudo</label><input id="pseudo" maxlength="16" autocomplete="off" required style="text-align:center;font-size:22px;min-height:60px"><button class="go">Entrer</button></form><p role="alert">${msg || "Votre pseudo et votre photo s’affichent sur la télé et chez les autres joueurs. La photo est facultative."}</p>`);
@@ -18121,7 +18312,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
             fini = true;
             vote();
             off("");
-            carte("<h1>La salle est fermée</h1><p>Merci d’avoir joué.</p>");
+            carte("<h1>La salle est fermée</h1><p>Merci d’avoir joué.</p>" + accueilJ);
           } else if (dans) maj(m);
         } else prive(m);
       });
@@ -18466,7 +18657,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       if (E.ph == "theme") return carte(`<div class="res c${+E.k % 4}"><b>Fin de la série ${+E.k + 1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><b>${+B.bs} sur ${+E.nq}, + ${pts(+B.gs)}</b></div><h2>${place} ${fleche(+B.mv)}</h2>${bandeEq(E.eq, M.e)}${lignesRang(B.top, true, M.nom)}<p id="cdt"></p>`);
       if (E.ph == "fin" && Date.now() < finT) return carte("<h1>Suspense…</h1><p>Regardez la télé, le podium se dévoile.</p>");
       const moiEq = B.e >= 0 ? B.e : M.e;
-      if (E.ph == "fin") return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>${E.eq && E.eq.length ? `<h2>${gagnants(E.eq)}</h2>${bandeEq(E.eq, moiEq)}` : ""}<h2>Classement final</h2>${lignesRang(B.top, false, M.nom)}${(E.pal || []).length ? `<h2>Palmarès</h2>${lignesPal(E.pal)}` : ""}`);
+      if (E.ph == "fin") return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>${E.eq && E.eq.length ? `<h2>${gagnants(E.eq)}</h2>${bandeEq(E.eq, moiEq)}` : ""}<h2>Classement final</h2>${lignesRang(B.top, false, M.nom)}${(E.pal || []).length ? `<h2>Palmarès</h2>${lignesPal(E.pal)}` : ""}<p>Restez sur cet écran : si le chef relance une partie, elle démarre ici.</p>`);
       if (B.z) return carte(`<div class="res" style="background:var(${B.ok ? "--c2" : "--ink"})"><span class="big">${B.ok ? "Bien joué" : gagne(B.gain)}</span>${B.ok ? `<b>+ ${pts(+B.g)}</b>` : ""}</div><h2>Sur cette question</h2>${lignesQ(B.qt, M.nom)}<p id="cdt"></p>`);
       const sig = () => {
         const z = $(".sig");
