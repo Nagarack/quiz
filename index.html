@@ -579,6 +579,7 @@ label {
 .tele #app {
   max-width: none;
   height: 100vh;
+  height: var(--hv,100vh);
   min-height: 0;
   padding: 4vh 4vw;
   gap: 3vh;
@@ -1215,6 +1216,46 @@ label {
 }
 .tele .ts {
   overflow: hidden;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--k,1)*2.6vh);
+  padding: 3vh 3vw;
+}
+.tele .ts > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tele .ts h1 {
+  font-size: calc(var(--k,1)*11vh);
+  line-height: 1.05;
+}
+.tele .ts b {
+  font-size: calc(var(--k,1)*4vh);
+}
+.tele .ts .regles {
+  font-size: calc(var(--k,1)*3.8vh);
+  line-height: 1.25;
+  gap: calc(var(--k,1)*1.6vh);
+  margin-top: 0;
+  max-width: 86vw;
+}
+.tele .ts .regles li {
+  padding: .5em .8em;
+  border-radius: .6em;
+}
+@media (min-aspect-ratio: 5/4) {
+  .tele .ts .r2 {
+    grid-template-columns: 1fr 1fr;
+    gap: calc(var(--k,1)*1.8vh) 1.6vw;
+  }
+  .tele .ts .r2 li {
+    display: grid;
+    align-content: center;
+  }
+}
+.tele .ts #cdt {
+  font-size: calc(var(--k,1)*3.8vh);
+  min-height: 1.3em;
 }
 .dans {
   font-weight: 800;
@@ -18692,7 +18733,26 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     ouvert();
     const act = () => ouvert(true);
     for (const e of ["keydown", "pointerdown", "click"]) addEventListener(e, act);
+    function ajuster() {
+      document.body.style.setProperty("--hv", innerHeight + "px");
+      const s = $(".ts");
+      if (!s) return;
+      const tient = () => {
+        const c = s.getBoundingClientRect(), a = s.firstElementChild.getBoundingClientRect(), z = s.lastElementChild.getBoundingClientRect(), m = innerHeight * 0.02, u = $(".muet"), bas = u ? u.getBoundingClientRect().top : innerHeight;
+        return a.top >= c.top + m && z.bottom <= Math.min(c.bottom, bas) - m;
+      };
+      for (let k = 1; k > 0.3; k -= 0.04) {
+        s.style.setProperty("--k", k.toFixed(2));
+        if (tient()) break;
+      }
+    }
+    addEventListener("resize", ajuster);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajuster);
     function dessin() {
+      dessiner();
+      ajuster();
+    }
+    function dessiner() {
       musique();
       if ($("#nm")) $("#nm").textContent = `${+E.mn} sur ${+E.nb} ont fini`;
       bande();
@@ -18712,7 +18772,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           });
         };
       } else if (E.ph == "serie") {
-        app.innerHTML = `<section class="ts c${+E.k % 4}"><b>Série ${+E.k + 1} sur ${+E.ns}</b><h1 style="font-size:clamp(34px,10vh,160px)">${esc(E.nom)}</h1><b>${esc(nivTxt(E.niv))}</b><ul class="regles">${L(E.rg).map((x) => `<li>${esc(x)}</li>`).join("")}</ul><b id="cdt"></b></section>`;
+        app.innerHTML = `<section class="ts c${+E.k % 4}"><b>Série ${+E.k + 1} sur ${+E.ns}</b><h1>${esc(E.nom)}</h1><b>${esc(nivTxt(E.niv))}</b><ul class="regles ${L(E.rg).length > 3 ? "r2" : ""}">${L(E.rg).map((x) => `<li>${esc(x)}</li>`).join("")}</ul><b id="cdt"></b></section>`;
       } else if (E.ph == "pret") {
         app.innerHTML = `<h1>Tout le monde est prêt ?</h1><h2>Appuyez sur « Je suis prêt » sur votre téléphone : ${L(E.pr).length} sur ${+E.nb}</h2><div class="noms" style="flex:1;max-height:none;align-content:center;font-size:max(18px,3.4vh)">${L(E.noms).map((n) => `<span class="${L(E.pr).includes(n) ? "ok" : ""} ${L(E.abs).includes(n) ? "absent" : ""}">${av(n)}${esc(n)}</span>`).join("")}</div><b id="cdt"></b>`;
       } else if (E.ph == "attente") {
