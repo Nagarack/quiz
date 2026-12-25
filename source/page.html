@@ -1642,7 +1642,10 @@ const jfAuth=()=>{let d=mem.get(LS,'qz_appareil');if(!d)mem.set(LS,'qz_appareil'
 // index de la musique du serveur : gardé sur l'appareil pour retrouver les titres sans attendre
 let NAV=[],NAVT=new Map(),NAVI=new Map();
 const sansPar=t=>String(t).replace(/\s*[([][^)\]]*[)\]]/g,'').replace(/\s+-\s+.*(remaster|edit|version|mix|live|from).*$/i,'')||String(t);
-function indexer(L){NAV=L;NAVT=new Map();NAVI=new Map();for(const x of L){NAVI.set('nav:'+x[0],x);const k=serre(sansPar(x[1]));if(k)(NAVT.get(k)||NAVT.set(k,[]).get(k)).push(x)}}
+// versions de concert : écartées. « Live » seul ne suffit pas, à cause de titres comme « Live and Let Die » ou « Live Forever »
+const PUBLIC=/[([][^)\]]*\b(live|concert|en public|unplugged)\b[^)\]]*[)\]]|\s[-–:]\s.*\b(live|concert|en public|unplugged)\b|(?:^|[(:,–-] ?|\d )live (at|in|from|à|au|aux|en|on|sur|19\d\d|20\d\d)(?![\wà-ÿ])|\ben (concert|public)\b|\b(mtv )?unplugged\b/i,ALBUM=/^live\b(?! (through|and|your|forever|it|for|to|is)\b)|\blive[ !)\]]*(19\d\d|20\d\d)?$|\b(in|au|le) concert\b|\bconcert (at|in|à|au|from)(?![\wà-ÿ])/i;
+const concert=(t,al)=>PUBLIC.test(t)||PUBLIC.test(al||'')||ALBUM.test(al||'');
+function indexer(L){L=L.filter(x=>!concert(x[1]));NAV=L;NAVT=new Map();NAVI=new Map();for(const x of L){NAVI.set('nav:'+x[0],x);const k=serre(sansPar(x[1]));if(k)(NAVT.get(k)||NAVT.set(k,[]).get(k)).push(x)}}
 const enNav=x=>x&&{id:'nav:'+x[0],n:x[1]+', '+x[2],du:x[3]};
 function chercherNav(w){
   const P=String(w).split(', ');
@@ -1651,7 +1654,7 @@ function chercherNav(w){
 }
 async function chargerNav(dit){
   const L=[];for(let o=0;o<20000;o+=500){const r=await navJson('search3',{query:'',songCount:500,songOffset:o,artistCount:0,albumCount:0}),S=(r.searchResult3&&r.searchResult3.song)||[];
-    for(const s of S)if(s.title&&s.artist&&(s.duration||0)>40)L.push([s.id,net1(s.title,70),net1(s.artist,50),s.duration,s.year||0,s.genre||'']);dit(`${L.length} morceaux lus…`);if(S.length<500)break}
+    for(const s of S)if(s.title&&s.artist&&(s.duration||0)>40&&!concert(s.title,s.album))L.push([s.id,net1(s.title,70),net1(s.artist,50),s.duration,s.year||0,s.genre||'']);dit(`${L.length} morceaux lus…`);if(S.length<500)break}
   await sons(s=>s.put(L,'nav-index'));indexer(L);return L.length;
 }
 // ---- répliques : les sous-titres disent où couper le son du film
@@ -2091,7 +2094,7 @@ function animateur(){
       if(S.ph=='mj'&&Date.now()>S.mg.fin)finMini();
       if(S.pz||$('#pz'))barrePause();if(S.ph=='question'&&S.rx===undefined&&S.ox>=0&&reste()<=S.dq/2){S.rx=S.ox;garder();diffuser()}if(S.ph=='question')oter(S.rx);
       if(S.ph=='pret'&&(Date.now()>S.pf||tousPrets()&&Date.now()>S.pa))serie(0);
-      const r=resteAuto();if(r!==null){if(r<=0&&attend===false){S.cdf=Date.now()+4000;passer()}else{const g=$('#go');if(g&&!g.disabled&&g.dataset.l)g.textContent=`${g.dataset.l} (${Math.ceil(r/1000)})`}}
+      relancerAuto();const r=resteAuto();if(r!==null){if(r<=0&&attend===false){S.cdf=Date.now()+4000;passer()}else{const g=$('#go');if(g&&!g.disabled&&g.dataset.l)g.textContent=`${g.dataset.l} (${Math.ceil(r/1000)})`}}
       if($('#pf'))$('#pf').textContent=Math.max(0,Math.ceil((S.pf-Date.now())/1000));
       const ici=!(teleOk&&teleSon);ambiance(etat(),ici);troisDeuxUn(S.ph=='serie'&&r!==null&&S.qs[S.k*NQ]&&auto321()?Math.ceil(r/1000):0,ici&&S.br!==false);
       if(!net.connected&&!net.disconnecting&&!(n%12)&&Date.now()-coupe>6000){coupe=Date.now();net.reconnect()}
@@ -2117,7 +2120,7 @@ function animateur(){
   function ceder(){const c=S.code,id=S.idc,p=S.J[CHEF]?.p||moi().p||'';$('#pz')?.remove();arret();fond('');stopMini();dormir();appli(false);tick();const n=net;setTimeout(()=>n.end(true),300);S=null;garder();if(id)mem.set(LS,'qz_j_'+c,{id,p});location.hash=c}
   // chaque écran a sa durée ; le chef peut mettre en pause ou avancer d'un appui
   const cleAuto=()=>[S.ph,S.i,S.k,S.mg?S.mg.id:''].join('/');
-  function dureeAuto(){const q=S.qs[S.k*NQ];return{serie:q&&(q.z||manuel(q))?0:S.k?13000:18000,reponse:S.qs[S.i]?.ty?10000:S.qs[S.i]?.e?9000:7000,theme:14000,mjr:10000,mjb:13000}[S.ph]||0}
+  function dureeAuto(){const q=S.qs[S.k*NQ];return{serie:q&&(q.z||manuel(q))?30000:S.k?13000:18000,reponse:S.qs[S.i]?.ty?10000:S.qs[S.i]?.e?9000:7000,theme:14000,mjr:10000,mjb:13000}[S.ph]||0}
   function resteAuto(){
     if(enPause())return null;const c=cleAuto();if(S.go3===c)return S.cdf-Date.now();const d=S.auto?dureeAuto():0;if(!d||S.pause===c)return null;
     if(S.cdk!==c){S.cdk=c;S.cdf=Date.now()+d}return S.cdf-Date.now();
@@ -2133,7 +2136,10 @@ function animateur(){
   const auto321=()=>{const q=S.qs[S.k*NQ];return!(q.z||manuel(q))};
   const tousPrets=()=>presents().length>0&&presents().every(i=>S.prets[i]);
   function pauser(){const c=cleAuto();if(!dureeAuto()||S.pause===c||!S.auto)return;S.pause=c;const g=$('#go');if(g&&g.dataset.l)g.textContent=g.dataset.l;const p=$('#pau');if(p)p.textContent='Reprendre';garder();diffuser()}
-  document.addEventListener('click',e=>{if(S&&e.target.closest&&e.target.closest('.suiv'))pauser()},true);
+  // changer un thème suspend le départ, qui reprend tout seul 20 secondes après le dernier geste ; le bouton Pause, lui, tient jusqu'à « Reprendre »
+  let gele='',geste=0;
+  for(const t of['click','input','change'])document.addEventListener(t,e=>{if(!S||!e.target.closest||!e.target.closest('.suiv'))return;const c=cleAuto();geste=Date.now();if(S.pause!==c){pauser();if(S.pause===c)gele=c}},true);
+  function relancerAuto(){const c=cleAuto();if(gele!==c||S.pause!==c||Date.now()-geste<20000)return;gele='';S.pause='';S.cdk=null;const p=$('#pau');if(p)p.textContent='Pause';garder();diffuser()}
   function regles(){
     const q=S.qs[S.k*NQ],R=[];
     if(q.z)R.push('Le premier qui buzze répond à voix haute : titre et artiste.','Une mauvaise réponse vous élimine pour ce titre.');
@@ -2590,7 +2596,7 @@ function animateur(){
       $('#re').onclick=()=>nouvelle();$('#vite').onclick=()=>{nouvelle();suite()};
     }
     pied();
-    if($('#go')&&S.ph!='mj'){const c=document.createElement('div');c.id='cmd';for(const x of['#pmj','#passe','#go'])if($(x))c.append($(x));if(S.auto&&dureeAuto()){const g=c.querySelector('#go');g.dataset.l=g.textContent;const b=document.createElement('button');b.id='pau';b.style.flex='0 1 130px';b.textContent=S.pause===cleAuto()?'Reprendre':'Pause';b.onclick=()=>{if(S.pause===cleAuto()){S.pause='';S.cdk=null;b.textContent='Pause';garder();diffuser()}else pauser()};c.prepend(b)}app.append(c)}
+    if($('#go')&&S.ph!='mj'){const c=document.createElement('div');c.id='cmd';for(const x of['#pmj','#passe','#go'])if($(x))c.append($(x));if(S.auto&&dureeAuto()){const g=c.querySelector('#go');g.dataset.l=g.textContent;const b=document.createElement('button');b.id='pau';b.style.flex='0 1 130px';b.textContent=S.pause===cleAuto()?'Reprendre':'Pause';b.onclick=()=>{if(S.pause===cleAuto()){S.pause='';S.cdk=null;b.textContent='Pause';garder();diffuser()}else{gele='';pauser()}};c.prepend(b)}app.append(c)}
     if($('#go'))$('#go').onclick=suite;scrollTo(0,0);
   }
   // retour depuis Spotify : le chrono part tout seul

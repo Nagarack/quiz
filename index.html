@@ -15011,6 +15011,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     }
     return H.map((x) => [0, 8, 16, 24].map((s) => (x >>> s & 255).toString(16).padStart(2, "0")).join("")).join("");
   }, indexer2 = function(L) {
+    L = L.filter((x) => !concert(x[1]));
     NAV = L;
     NAVT = /* @__PURE__ */ new Map();
     NAVI = /* @__PURE__ */ new Map();
@@ -16387,6 +16388,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         }
         if (S.ph == "question") oter(S.rx);
         if (S.ph == "pret" && (Date.now() > S.pf || tousPrets() && Date.now() > S.pa)) serie(0);
+        relancerAuto();
         const r = resteAuto();
         if (r !== null) {
           if (r <= 0 && attend === false) {
@@ -16490,7 +16492,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function dureeAuto() {
       var _a2, _b2;
       const q = S.qs[S.k * NQ];
-      return { serie: q && (q.z || manuel(q)) ? 0 : S.k ? 13e3 : 18e3, reponse: ((_a2 = S.qs[S.i]) == null ? void 0 : _a2.ty) ? 1e4 : ((_b2 = S.qs[S.i]) == null ? void 0 : _b2.e) ? 9e3 : 7e3, theme: 14e3, mjr: 1e4, mjb: 13e3 }[S.ph] || 0;
+      return { serie: q && (q.z || manuel(q)) ? 3e4 : S.k ? 13e3 : 18e3, reponse: ((_a2 = S.qs[S.i]) == null ? void 0 : _a2.ty) ? 1e4 : ((_b2 = S.qs[S.i]) == null ? void 0 : _b2.e) ? 9e3 : 7e3, theme: 14e3, mjr: 1e4, mjb: 13e3 }[S.ph] || 0;
     }
     function resteAuto() {
       if (enPause()) return null;
@@ -16567,9 +16569,27 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       garder();
       diffuser();
     }
-    document.addEventListener("click", (e) => {
-      if (S && e.target.closest && e.target.closest(".suiv")) pauser();
+    let gele = "", geste = 0;
+    for (const t of ["click", "input", "change"]) document.addEventListener(t, (e) => {
+      if (!S || !e.target.closest || !e.target.closest(".suiv")) return;
+      const c = cleAuto();
+      geste = Date.now();
+      if (S.pause !== c) {
+        pauser();
+        if (S.pause === c) gele = c;
+      }
     }, true);
+    function relancerAuto() {
+      const c = cleAuto();
+      if (gele !== c || S.pause !== c || Date.now() - geste < 2e4) return;
+      gele = "";
+      S.pause = "";
+      S.cdk = null;
+      const p = $("#pau");
+      if (p) p.textContent = "Pause";
+      garder();
+      diffuser();
+    }
     function regles() {
       const q = S.qs[S.k * NQ], R = [];
       if (q.z) R.push("Le premier qui buzze répond à voix haute : titre et artiste.", "Une mauvaise réponse vous élimine pour ce titre.");
@@ -18161,7 +18181,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
               b.textContent = "Pause";
               garder();
               diffuser();
-            } else pauser();
+            } else {
+              gele = "";
+              pauser();
+            }
           };
           c.prepend(b);
         }
@@ -20721,12 +20744,14 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
   };
   let NAV = [], NAVT = /* @__PURE__ */ new Map(), NAVI = /* @__PURE__ */ new Map();
   const sansPar = (t) => String(t).replace(/\s*[([][^)\]]*[)\]]/g, "").replace(/\s+-\s+.*(remaster|edit|version|mix|live|from).*$/i, "") || String(t);
+  const PUBLIC = /[([][^)\]]*\b(live|concert|en public|unplugged)\b[^)\]]*[)\]]|\s[-–:]\s.*\b(live|concert|en public|unplugged)\b|(?:^|[(:,–-] ?|\d )live (at|in|from|à|au|aux|en|on|sur|19\d\d|20\d\d)(?![\wà-ÿ])|\ben (concert|public)\b|\b(mtv )?unplugged\b/i, ALBUM = /^live\b(?! (through|and|your|forever|it|for|to|is)\b)|\blive[ !)\]]*(19\d\d|20\d\d)?$|\b(in|au|le) concert\b|\bconcert (at|in|à|au|from)(?![\wà-ÿ])/i;
+  const concert = (t, al) => PUBLIC.test(t) || PUBLIC.test(al || "") || ALBUM.test(al || "");
   const enNav = (x) => x && { id: "nav:" + x[0], n: x[1] + ", " + x[2], du: x[3] };
   async function chargerNav(dit) {
     const L = [];
     for (let o = 0; o < 2e4; o += 500) {
       const r = await navJson("search3", { query: "", songCount: 500, songOffset: o, artistCount: 0, albumCount: 0 }), S = r.searchResult3 && r.searchResult3.song || [];
-      for (const s of S) if (s.title && s.artist && (s.duration || 0) > 40) L.push([s.id, net1(s.title, 70), net1(s.artist, 50), s.duration, s.year || 0, s.genre || ""]);
+      for (const s of S) if (s.title && s.artist && (s.duration || 0) > 40 && !concert(s.title, s.album)) L.push([s.id, net1(s.title, 70), net1(s.artist, 50), s.duration, s.year || 0, s.genre || ""]);
       dit(`${L.length} morceaux lus…`);
       if (S.length < 500) break;
     }
