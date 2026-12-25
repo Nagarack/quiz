@@ -1242,6 +1242,68 @@ label {
   margin-top: 3vh;
   max-width: 80vw;
 }
+.ti {
+  font-size: .72em;
+  font-weight: 600;
+  opacity: .8;
+  margin-left: .4em;
+}
+.suc {
+  display: grid;
+  gap: 2px;
+  background: var(--c2);
+  color: #fff;
+  border-radius: 14px;
+  padding: 12px 16px;
+  text-align: left;
+  margin: 0;
+}
+.sx {
+  text-align: left;
+}
+.sx ul {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.sx li {
+  display: grid;
+  border-left: 5px solid var(--c2);
+  padding-left: 10px;
+}
+.sx .non {
+  opacity: .55;
+  border-color: var(--ink);
+}
+#suc {
+  position: fixed;
+  right: 4vw;
+  bottom: 9vh;
+  z-index: 3;
+  display: grid;
+  gap: 1.4vh;
+  max-width: 44vw;
+  animation: pop .5s ease-out;
+}
+#suc .suc {
+  padding: 1.8vh 1.8vw;
+  border-radius: 2vh;
+  font-size: 2.8vh;
+  font-size: max(16px, 2.8vh);
+  border: .5vh solid #fff;
+}
+#suc .suc b {
+  font-size: 1.2em;
+}
+.tele .p0 .ti,
+.tele .p1 .ti,
+.tele .p2 .ti {
+  margin: 0;
+  font-size: 2.4vh;
+  font-size: max(14px, 2.4vh);
+}
 .tele .ts {
   overflow: hidden;
   min-height: 0;
@@ -15030,7 +15092,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       }
     }
   }, repliques2 = function(L, f, sage) {
-    const R = [], fin = f.du || (L.length ? L[L.length - 1][1] : 0), titre = plat(f.n).split(" ").filter((x) => x.length > 3);
+    const R = [], fin = f.du || (L.length ? L[L.length - 1][1] : 0), titre2 = plat(f.n).split(" ").filter((x) => x.length > 3);
     for (let i = 0; i < L.length; i++) {
       let [a, b, t] = L[i];
       if (a < fin * 0.04 || b > fin * 0.88) continue;
@@ -15041,7 +15103,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       const m = t.split(" ").length;
       if (b - a < 2500 || b - a > 9500 || m < 7 || m > 34 || BRUIT.test(t) || sage && GROS.test(t) || !/[.!?…]$/.test(t)) continue;
       const p = plat(t).split(" ");
-      if (titre.some((x) => p.includes(x))) continue;
+      if (titre2.some((x) => p.includes(x))) continue;
       R.push([a, b, t, m]);
       i += 2;
     }
@@ -15850,7 +15912,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       app.className = "";
       app.innerHTML = `<section class="home"><div><h1>Quiz en direct</h1>
       <p>La télé affiche la question et le chrono, chacun vote sur son téléphone, et vous pilotez depuis cette page.</p>
-      <div class="row" style="margin-top:20px"><button class="go" id="rapide" style="margin:0">Partie rapide</button><button id="open" style="min-height:60px">Ouvrir la salle</button><button class="bt tvgo" hidden>${TV}Ouvrir sur la télé</button></div><p>« Partie rapide » tire les thèmes au hasard. « Ouvrir la salle » garde ceux que vous avez choisis.</p><p class="dt" role="status"></p><p id="rep"></p><p id="msg" role="alert"></p>${historique().length ? `<details class="tvb"><summary>Classement de vos soirées</summary>${lignesHis(historique().slice(0, 20))}<button class="cl" id="hisx" style="margin-top:12px">Effacer ce classement</button></details>` : ""}
+      <div class="row" style="margin-top:20px"><button class="go" id="rapide" style="margin:0">Partie rapide</button><button id="open" style="min-height:60px">Ouvrir la salle</button><button class="bt tvgo" hidden>${TV}Ouvrir sur la télé</button></div><p>« Partie rapide » tire les thèmes au hasard. « Ouvrir la salle » garde ceux que vous avez choisis.</p><p class="dt" role="status"></p><p id="rep"></p><p id="msg" role="alert"></p>${historique().length ? `<details class="tvb"><summary>Classement de vos soirées</summary>${lignesHis(historique().slice(0, 20))}<button class="cl" id="hisx" style="margin-top:12px">Effacer ce classement</button></details>` : ""}${lignesSuc()}
       <form id="fj" class="row" style="margin-top:22px"><label for="cj">Rejoindre une partie</label><input id="cj" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Code" style="width:130px;text-transform:uppercase"><button>Rejoindre</button></form><p id="ej" role="alert"></p>
       ${/Android/.test(navigator.userAgent) && !/QuizApp/.test(navigator.userAgent) ? '<p><a href="quiz.apk">Installer l’appli Android</a></p>' : ""}</div>
       <div class="buzz" aria-hidden="true">${FORMES.map((f, i) => `<i class="c${i}">${f}</i>`).join("")}</div></section>
@@ -15941,6 +16003,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           }, 4e3);
         };
       };
+      if ($("#sucx")) sur($("#sucx"), "Confirmer ?", () => {
+        mem.set(LS, "qz_succes", null);
+        $("#sucx").closest("details").remove();
+      });
       if ($("#hisx")) sur($("#hisx"), "Confirmer ?", () => {
         mem.set(LS, "qz_soirees", null);
         $("#hisx").closest("details").remove();
@@ -16934,6 +17000,15 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       var _a2;
       const e = { ep: S.ep || 0, jo: S.jo !== false ? 1 : 0, br: S.br !== false, ph: S.ph, titre: S.titre, i: S.i, k: S.k, ns: NS, nq: NQ, nom: S.series[S.k], niv: S.niv[S.k], nb: S.ph == "question" ? actifs().length : J().length };
       if (cleH) e.hk = cleH.pub;
+      if (sucOn()) {
+        if (nouveaux().length) e.nvs = nouveaux().slice(0, 20);
+        if (/^(salon|fin)$/.test(S.ph) && J().length < 61) {
+          const T = suc();
+          e.ti = {};
+          for (const j of J()) e.ti[j.p] = titreX(sucDe(j.p, T));
+        }
+        if (S.ph == "fin") e.sn = soirSuc();
+      }
       if (S.ph == "question") {
         const q = S.qs[S.i];
         e.t = q.t;
@@ -17010,6 +17085,85 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       if (S && (net == null ? void 0 : net.connected)) net.publish(base(S.code) + "/h", JSON.stringify(etat()));
       diffTele();
     }
+    const suc = () => mem.get(LS, "qz_succes") || {}, sucOn = () => S.sc !== false, sucDe = (p, T = suc()) => {
+      const x = T[p.toLowerCase()];
+      return { s: x ? Object.keys(x.s).filter((k) => SUC[k]) : [], t: x && x.t || "" };
+    };
+    titre = (n) => S && sucOn() ? titreX(sucDe(n)) : "";
+    const nouveaux = () => S && S.nv && S.nv.c === cleAuto() ? S.nv.L : [];
+    function choisirTitre(id, t) {
+      const j = S.J[id], T = suc(), x = T[j.p.toLowerCase()];
+      if (!x || t && !x.s[t]) return;
+      x.t = t || "";
+      mem.set(LS, "qz_succes", T);
+      diffuser();
+      envoyer(id, { k: "sx", sx: sucDe(j.p) });
+    }
+    function succes() {
+      if (!sucOn()) return;
+      const T = suc(), N = [], q = S.qs[S.i], bon = (j, i) => {
+        const r = j.r[i];
+        return !!r && (S.qs[i].ty ? !!r[3] : r[1] > 0);
+      }, P = J(), n = P.length, H = S.ph == "fin" ? historique() : [], C = classement();
+      for (const id in S.J) {
+        const j = S.J[id], G = [], si = (k2, c) => c && G.push(k2), r = j.r[S.i];
+        if (j.parti) continue;
+        if (S.ph == "reponse") {
+          const b = bon(j, S.i);
+          let f = 0;
+          while (S.i - f >= 0 && bon(j, S.i - f)) f++;
+          si("premier", b);
+          si("eclair", b && !q.z && !q.ty && r[4] > 0 && r[4] < 2e3);
+          si("feu5", f >= 5);
+          si("feu10", f >= 10);
+          si("double", b && double(S.i));
+          si("seul", b && !q.z && !q.ty && P.filter((x2) => x2.r[S.i]).length > 2 && P.filter((x2) => bon(x2, S.i)).length === 1);
+          si("mille", q.ty == "est" && r && r[0] === q.v);
+          si("ordre", q.ty == "ord" && b);
+          si("devin", q.ty == "qui" && b && n > 2);
+          si("buzz", q.z && b);
+          si("vol", (S.vl || []).some((x2) => x2[0] === j.p));
+          si("vole", (S.vl || []).some((x2) => x2[1] === j.p));
+          si("stratege", Object.keys(j.jk || {}).length > 2);
+        }
+        if (S.ph == "mjb") {
+          const m = S.mg.p[id];
+          si("mini", m && m[2] === 1 && n > 1);
+          si("mini3", j.mw > 2 && n > 1);
+        }
+        if (S.ph == "theme") {
+          si("sans", bons(j) === NQ);
+          si("remonte", mouv(j) > 2);
+        }
+        if (S.ph == "fin") {
+          const g = rang(j.s) === 1 && j.s > 0 && n > 1, h = H.find((x2) => x2[0].toLowerCase() === j.p.toLowerCase());
+          si("gagne", g);
+          si("fil", g && C[1] && C[0].s - C[1].s <= 200);
+          si("cuillere", n > 3 && rang(j.s) === n);
+          si("gros", j.s >= 2e4);
+          si("habitue", h && h[2] > 4);
+          si("pilier", h && h[2] > 19);
+          si("champion", h && h[1] > 4);
+        }
+        if (!G.length) continue;
+        const k = j.p.toLowerCase(), x = T[k] || (T[k] = { s: {}, t: "" });
+        x.p = j.p;
+        for (const g of G) if (!x.s[g]) {
+          x.s[g] = Date.now();
+          N.push([j.p, g]);
+        }
+      }
+      if (!N.length) return;
+      mem.set(LS, "qz_succes", T);
+      S.nv = { c: cleAuto(), L: N };
+      S.sn = S.sn || {};
+      for (const [p, g] of N) (S.sn[p] = S.sn[p] || []).push(g);
+    }
+    const soirSuc = () => Object.entries(S.sn || {}).sort((a, b) => b[1].length - a[1].length).slice(0, 8).map(([p, L]) => [titre(p), p, L.slice(0, 4).map((g) => SUC[g][0]).join(", ") + (L.length > 4 ? ` et ${L.length - 4} de plus` : "")]);
+    const lignesSuc = () => {
+      const T = suc(), L = Object.values(T).map((x) => ({ p: x.p, ...sucDe(x.p, T) })).sort((a, b) => b.s.length - a.s.length).slice(0, 40);
+      return L.length ? `<details class="tvb"><summary>Titres et succès des joueurs</summary><ol class="rank">${L.map((x, i) => `<li><span>${i + 1}</span><span class="n">${esc(x.p)}<small class="ti">${esc(titreX(x))}</small></span><span>${x.s.length} sur ${NSUC}</span></li>`).join("")}</ol><button class="cl" id="sucx" style="margin-top:12px">Effacer les succès</button></details>` : "";
+    };
     const classement = () => Object.entries(S.J).filter((x) => !x[1].parti).map(([id, j]) => ({ id, ...j })).sort((a, b) => b.s - a.s);
     const gain = (j) => {
       var _a2, _b2;
@@ -17027,7 +17181,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     const rang = (s) => 1 + J().filter((j) => j.s > s).length;
     function bilan(id) {
       const j = S.J[id], r = j.r[S.i];
-      envoyer(id, { k: "bilan", ...S.ph == "reponse" ? { qt: surQ(40) } : {}, feu: r && r[1] > 0 && r[2] > 2 ? r[2] : 0, e: j.e, i: S.i, ph: S.ph, jk: j.jk || {}, ok: !!r && (S.qs[S.i].ty ? !!r[3] : r[0] === S.qs[S.i].b), rep: !!r, g: r ? r[1] : 0, s: j.s, rg: rang(j.s), nb: J().length, b: solu(S.qs[S.i]), z: S.qs[S.i].z, gain: S.gain, ...S.ph == "theme" || S.ph == "fin" ? { top: tableau(40), gs: gain(j), bs: bons(j), mv: mouv(j) } : {}, ...S.ph == "mjb" ? { mr: S.mg.p[id] || [0, null, 0], top: resMini().slice(0, 40), gen: genMini(40), mv: mvMini(id) } : {} });
+      envoyer(id, { k: "bilan", ...sucOn() ? { su: nouveaux().filter((x) => x[0] === j.p), sx: sucDe(j.p) } : {}, ...S.ph == "reponse" ? { qt: surQ(40) } : {}, feu: r && r[1] > 0 && r[2] > 2 ? r[2] : 0, e: j.e, i: S.i, ph: S.ph, jk: j.jk || {}, ok: !!r && (S.qs[S.i].ty ? !!r[3] : r[0] === S.qs[S.i].b), rep: !!r, g: r ? r[1] : 0, s: j.s, rg: rang(j.s), nb: J().length, b: solu(S.qs[S.i]), z: S.qs[S.i].z, gain: S.gain, ...S.ph == "theme" || S.ph == "fin" ? { top: tableau(40), gs: gain(j), bs: bons(j), mv: mouv(j) } : {}, ...S.ph == "mjb" ? { mr: S.mg.p[id] || [0, null, 0], top: resMini().slice(0, 40), gen: genMini(40), mv: mvMini(id) } : {} });
     }
     function recu(id, m) {
       var _a2, _b2, _c, _d;
@@ -17092,6 +17246,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         return;
       }
       if (m.k == "sig" && j && RAISONS[m.r] && S.qs[+m.i]) return void signaler(+m.i, m.r, id);
+      if (m.k == "titre" && j) return void (sucOn() && choisirTitre(id, String(m.t || "")));
       if (m.k == "jk" && j) return joker(id, m.j, m.i);
       if (m.k == "salut") {
         if (!j) {
@@ -17114,7 +17269,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           const e = eqDuCode(m.c);
           if (e >= 0 && e !== j.e) dansEq(id, e);
         }
-        envoyer(id, { k: "ok", jk: j.jk || {}, e: j.e, ce: codeEq(j.e), p: j.p, r: (_c = (_b2 = j.r[S.i]) == null ? void 0 : _b2[0]) != null ? _c : null, i: S.i });
+        envoyer(id, { k: "ok", ...sucOn() ? { sx: sucDe(j.p) } : {}, jk: j.jk || {}, e: j.e, ce: codeEq(j.e), p: j.p, r: (_c = (_b2 = j.r[S.i]) == null ? void 0 : _b2[0]) != null ? _c : null, i: S.i });
         net.publish(base(S.code) + "/u/" + id, JSON.stringify({ k: "etat", e: etat() }), { qos: 1 });
         if (["serie", "reponse", "theme", "fin", "mjb"].includes(S.ph) && S.i >= 0) bilan(id);
       }
@@ -17371,6 +17526,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         if (rg === 1) S.J[id].mw = (S.J[id].mw || 0) + 1;
       }
       S.ph = "mjb";
+      succes();
       garder();
       diffuser();
       Object.keys(S.J).forEach(bilan);
@@ -17512,6 +17668,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         var _a2;
         return j.s += ((_a2 = j.r[S.i]) == null ? void 0 : _a2[1]) || 0;
       });
+      succes();
       garder();
       diffuser();
       Object.keys(S.J).forEach(bilan);
@@ -17541,6 +17698,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         S.tfin = Date.now();
         S.susp = !!S.bo && teleOk;
       }
+      if (ph == "theme" || ph == "fin") succes();
       garder();
       diffuser();
       Object.keys(S.J).forEach(bilan);
@@ -17566,9 +17724,9 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         });
         return { p: j.p, n, rep, m, v: n ? t / n / 1e3 : 0, mj: j.mj || 0, mw: j.mw || 0, vol: (S.vlt || {})[j.p] || 0 };
       });
-      const R = [], top = (titre, F, f, txt) => {
+      const R = [], top = (titre2, F, f, txt) => {
         const x = L.filter(F).sort((a, b) => f(b) - f(a))[0];
-        if (x) R.push([titre, x.p, txt(x)]);
+        if (x) R.push([titre2, x.p, txt(x)]);
       }, dec = (x) => x.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
       top("Le plus rapide", (x) => x.n >= 3, (x) => -x.v, (x) => `${dec(x.v)} s en moyenne pour une bonne réponse`);
       top("La plus belle série", (x) => x.m >= 2, (x) => x.m, (x) => `${x.m} bonnes réponses d’affilée`);
@@ -17668,6 +17826,8 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     function passer() {
       if (S.ph == "salon") {
         if (!J().length) return;
+        S.sn = {};
+        S.nv = null;
         if (S.su) {
           const n = tirer(S.ch.map((c) => c.n), S.vus || []);
           if (n.length === S.ch.length) composer(n);
@@ -17887,7 +18047,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         diffuser();
         if (S.br) bruit2("touche");
       };
-      for (const [e, c, k, d] of [["#omj", "mj", "qz_mini", true], ["#oau", "auto", "qz_auto2", true], ["#omu", "mu", "qz_fond", true], ["#ojo", "jo", "qz_jokers", true], ["#ovo", "vo", "qz_vote", true], ["#ort", "rt", "qz_retire", true], ["#osu", "su", "qz_surprise", false], ["#obo", "bo", "qz_bonus", true]]) {
+      for (const [e, c, k, d] of [["#omj", "mj", "qz_mini", true], ["#oau", "auto", "qz_auto2", true], ["#omu", "mu", "qz_fond", true], ["#ojo", "jo", "qz_jokers", true], ["#ovo", "vo", "qz_vote", true], ["#ort", "rt", "qz_retire", true], ["#osu", "su", "qz_surprise", false], ["#obo", "bo", "qz_bonus", true], ["#osc", "sc", "qz_succes_on", true]]) {
         if (S[c] === void 0) {
           const v = mem.get(LS, k);
           S[c] = v === null ? d : !!v;
@@ -17980,6 +18140,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           <label class="row chk"><input type="checkbox" id="ovo"> Les joueurs peuvent voter une pause</label>
           <label class="row chk"><input type="checkbox" id="osu"> Thèmes surprise : tirés au hasard au lancement</label>
           <label class="row chk"><input type="checkbox" id="ojo"> Trois jokers par joueur</label>
+          <label class="row chk"><input type="checkbox" id="osc"> Titres et succès</label>
           <label>Chef de secours<select id="osec"></select></label><p>Si votre appareil se coupe, ce joueur peut reprendre la partie avec les scores.</p>
           <label>Équipes<select id="oeq"><option value="0">Chacun pour soi</option>${[2, 3, 4].map((n) => `<option value="${n}">${n} équipes</option>`).join("")}</select></label><div id="ceq"></div>
           <label>Séries de 10 questions<select id="ons">${NB.map((n) => `<option value="${n}" ${n === NS ? "selected" : ""}>${n} séries</option>`).join("")}</select></label><ol class="ser" id="ose"></ol><p id="oer" role="alert"></p><button id="autres" class="cl">Tirer d’autres thèmes</button></div>
@@ -18162,6 +18323,12 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
           suite();
         };
       }
+      if (nouveaux().length && !(S.ph == "fin" && devoile() > 0) && app.firstElementChild) app.firstElementChild.insertAdjacentHTML("afterend", vueNv(nouveaux(), true));
+      if (S.ph == "fin" && !(devoile() > 0) && S.J[CHEF] && sucOn() && $("#ecf")) {
+        $("#ecf").insertAdjacentHTML("beforebegin", vueSx(sucDe(S.J[CHEF].p)));
+        const z = $(".sxt");
+        if (z) z.onchange = () => choisirTitre(CHEF, z.value);
+      }
       pied();
       if ($("#go") && S.ph != "mj") {
         const c = document.createElement("div");
@@ -18259,9 +18426,11 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       envoiPhoto();
     });
     const T = base(code2), pub = (m) => (net == null ? void 0 : net.connected) && net.publish(T + "/p/" + M.id, JSON.stringify(m), { qos: 1 });
+    titre = (n) => E && E.ti && E.ti[n] || "";
     const carte = (h) => {
       app.className = "";
-      app.innerHTML = `<section class="ph">${h}${dans && !fini ? '<button class="cl quit">Quitter la partie</button>' : ""}</section>`;
+      const nv = dans && E && B && B.i === E.i && B.ph === E.ph && !(E.ph == "fin" && Date.now() < finT) && /^(reponse|theme|mjb|fin)$/.test(E.ph) ? vueNv(B.su) : "";
+      app.innerHTML = `<section class="ph">${nv}${h}${dans && !fini ? '<button class="cl quit">Quitter la partie</button>' : ""}</section>`;
       const b = $(".quit");
       if (b) {
         let sur = 0;
@@ -18387,6 +18556,13 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       }
       if (m.k == "phok") ph.ok = m.v;
       if (m.jk) M.jk = m.jk;
+      if (m.sx) {
+        M.sx = m.sx;
+        if (m.k == "sx" || m.k == "ok") {
+          vue = "";
+          peindre();
+        }
+      }
       if (m.k == "jkok" || m.k == "jkno") {
         jkP = null;
         amiT = m.k == "jkno" ? String(m.t) : "";
@@ -18552,6 +18728,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       net.end(true);
       location.hash = "";
     }
+    const brancherTi = () => {
+      const z = $(".sxt");
+      if (z) z.onchange = () => pub({ k: "titre", t: z.value });
+    };
     function vote() {
       const bon = dans && !fini && E && E.vp, env = () => {
         var _a;
@@ -18633,8 +18813,9 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         return;
       }
       if (E.ph == "salon") {
-        carte(`<h1>C’est bon, ${esc(M.nom)} !</h1>${boutonPhoto()}${M.sec ? "<p><b>Vous êtes le chef de secours.</b> Si l’appareil du chef se coupe, vous pourrez reprendre la partie ici.</p>" : ""}${E.neq ? carteEq(M.e, M.ce, adr() + "#" + code2 + "-" + M.ce) : ""}<p>Regardez l’écran, le quiz va bientôt commencer.</p>`);
+        carte(`<h1>C’est bon, ${esc(M.nom)} !</h1>${boutonPhoto()}${M.sec ? "<p><b>Vous êtes le chef de secours.</b> Si l’appareil du chef se coupe, vous pourrez reprendre la partie ici.</p>" : ""}${E.neq ? carteEq(M.e, M.ce, adr() + "#" + code2 + "-" + M.ce) : ""}<p>Regardez l’écran, le quiz va bientôt commencer.</p>${E.ti ? vueSx(M.sx) : ""}`);
         brancherEq((c) => pub({ k: "eq", c }));
+        brancherTi();
         return maPhoto();
       }
       if (E.ph == "serie") return carte(`<div class="res c${+E.k % 4}"><b>Série ${+E.k + 1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><span>${esc(nivTxt(E.niv))}</span></div>${B && E.i >= 0 ? `<h2>${+B.rg}${B.rg == 1 ? "er" : "e"} sur ${+B.nb}</h2><p>${pts(+B.s)}</p>` : ""}<ul class="regles">${(E.rg || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p id="cdt"></p>`);
@@ -18680,7 +18861,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       if (E.ph == "theme") return carte(`<div class="res c${+E.k % 4}"><b>Fin de la série ${+E.k + 1} sur ${+E.ns}</b><span class="big">${esc(E.nom)}</span><b>${+B.bs} sur ${+E.nq}, + ${pts(+B.gs)}</b></div><h2>${place} ${fleche(+B.mv)}</h2>${bandeEq(E.eq, M.e)}${lignesRang(B.top, true, M.nom)}<p id="cdt"></p>`);
       if (E.ph == "fin" && Date.now() < finT) return carte("<h1>Suspense…</h1><p>Regardez la télé, le podium se dévoile.</p>");
       const moiEq = B.e >= 0 ? B.e : M.e;
-      if (E.ph == "fin") return carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>${E.eq && E.eq.length ? `<h2>${gagnants(E.eq)}</h2>${bandeEq(E.eq, moiEq)}` : ""}<h2>Classement final</h2>${lignesRang(B.top, false, M.nom)}${(E.pal || []).length ? `<h2>Palmarès</h2>${lignesPal(E.pal)}` : ""}<p>Restez sur cet écran : si le chef relance une partie, elle démarre ici.</p>`);
+      if (E.ph == "fin") {
+        carte(`<h1>${esc(M.nom)}, vous finissez ${place}</h1><p class="big" style="font-size:28px">${pts(+B.s)}</p>${E.eq && E.eq.length ? `<h2>${gagnants(E.eq)}</h2>${bandeEq(E.eq, moiEq)}` : ""}<h2>Classement final</h2>${lignesRang(B.top, false, M.nom)}${(E.pal || []).length ? `<h2>Palmarès</h2>${lignesPal(E.pal)}` : ""}${E.ti ? vueSx(M.sx) : ""}<p>Restez sur cet écran : si le chef relance une partie, elle démarre ici.</p>`);
+        return brancherTi();
+      }
       if (B.z) return carte(`<div class="res" style="background:var(${B.ok ? "--c2" : "--ink"})"><span class="big">${B.ok ? "Bien joué" : gagne(B.gain)}</span>${B.ok ? `<b>+ ${pts(+B.g)}</b>` : ""}</div><h2>Sur cette question</h2>${lignesQ(B.qt, M.nom)}<p id="cdt"></p>`);
       const sig = () => {
         const z = $(".sig");
@@ -18737,6 +18921,26 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     let cleT = null, cdT = 0;
     portrait = (n) => AV.get(E && E.av && E.av[n]) || "";
     equipe = (n) => E && E.te ? E.te[n] : void 0;
+    titre = (n) => E && E.ti && E.ti[n] || "";
+    let sucVu = "";
+    function feter() {
+      var _a;
+      if (E.ph == "salon") sucVu = "";
+      const A = L(E.nvs), c = [E.ph, E.i, E.mg && E.mg.id].join("/");
+      if (!A.length || E.rev > 0 || c === sucVu) return;
+      sucVu = c;
+      (_a = $("#suc")) == null ? void 0 : _a.remove();
+      const z = document.createElement("div");
+      z.id = "suc";
+      if (E.ph == "fin") {
+        z.style.top = "4vh";
+        z.style.bottom = "auto";
+      }
+      z.innerHTML = vueNv(A.slice(0, 3), true) + (A.length > 3 ? `<p class="suc"><b>et ${A.length - 3} de plus</b></p>` : "");
+      document.body.append(z);
+      setTimeout(() => z.remove(), 5500);
+      if (sonOk && E.br !== false) bruit2("go");
+    }
     const imTv = (c = "") => {
       if (!E.img) return "";
       const x = E.img.slice(0, 2) == "x:" ? AV.get(E.img) || "" : srcImg(E.img);
@@ -18751,6 +18955,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
     net.on("connect", () => net.subscribe([T + "/tv", T + "/u/" + id], { qos: 1 }, ping));
     auRetour(net, ping);
     net.on("message", (t, b) => {
+      var _a;
       const m = lire(b);
       if (!m || fini) return;
       if (m.ph) {
@@ -18784,8 +18989,10 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         if (!E || E.i !== m.i || E.ph !== m.ph || Math.abs(f - fin) > 700) fin = f;
       }
       cdT = vise(cdT, m, E);
+      if (E && E.ph !== m.ph) (_a = $("#suc")) == null ? void 0 : _a.remove();
       E = m;
       dessin();
+      feter();
       repeindreAv();
       if (E.ph == "question") oter(E.x);
       let z = $("#pz");
@@ -18823,7 +19030,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         return;
       }
       if (!finD) finD = Date.now() + (+E.rev || 0);
-      const P = [0, ...L(E.pal).length ? [1] : [], ...L(E.his).some((x) => +x[2] > 1) ? [2] : []], n = P[Math.max(0, Math.floor((Date.now() - finD) / 12e3)) % P.length];
+      const P = [0, ...L(E.pal).length ? [1] : [], ...L(E.his).some((x) => +x[2] > 1) ? [2] : [], ...L(E.sn).length ? [3] : []], n = P[Math.max(0, Math.floor((Date.now() - finD) / 12e3)) % P.length];
       if (n !== page) {
         page = n;
         dessin();
@@ -18970,14 +19177,14 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       musique();
       if ($("#nm")) $("#nm").textContent = `${+E.mn} sur ${+E.nb} ont fini`;
       bande();
-      const v = [E.mg && E.mg.id, E.ph, E.i, E.k, E.nom, E.niv, E.bz, E.out, E.ph == "salon" ? JSON.stringify([E.series, E.noms, E.nb, E.te, E.abs]) : "", E.ph == "fin" && E.rev > 0, E.ph == "pret" ? L(E.pr).length + "/" + E.nb + L(E.abs).join() : "", E.ph == "fin" ? page : ""].join();
+      const v = [E.mg && E.mg.id, E.ph, E.i, E.k, E.nom, E.niv, E.bz, E.out, E.ph == "salon" ? JSON.stringify([E.series, E.noms, E.nb, E.te, E.abs, E.ti]) : "", E.ph == "fin" && E.rev > 0, E.ph == "pret" ? L(E.pr).length + "/" + E.nb + L(E.abs).join() : "", E.ph == "fin" ? page : ""].join();
       if (E.ph == "question" && !E.z && $("#nr")) $("#nr").textContent = `${+E.rep} / ${+E.nb} réponses`;
       if (v === vue) return;
       vue = v;
       if (E.ph == "salon") {
         app.innerHTML = `<section class="tl"><div class="qr">${qrSvg(adr() + "#" + code2)}<p>${esc(adr() + "#" + code2)}</p></div><div><h1>${esc(E.titre)}</h1><p>Scannez le QR code avec votre téléphone, puis choisissez un pseudo.</p>
         <ol class="prog">${L(E.series).map((x, i) => `<li class="c${i % 4}">${i + 1}. ${esc(x[0])}</li>`).join("")}</ol>
-        <h2>${+E.nb ? pl(+E.nb, "joueur") + " dans la salle" : "En attente des joueurs…"}</h2><div class="noms">${L(E.noms).slice(-24).map((n) => `<span class="${L(E.abs).includes(n) ? "absent" : ""}">${av(n)}${esc(n)}</span>`).join("")}</div>
+        <h2>${+E.nb ? pl(+E.nb, "joueur") + " dans la salle" : "En attente des joueurs…"}</h2><div class="noms">${L(E.noms).slice(-24).map((n) => `<span class="${L(E.abs).includes(n) ? "absent" : ""}">${av(n)}${esc(n)}${vueTi(n)}</span>`).join("")}</div>
         <div class="row"><button id="as" ${sonOk ? "disabled" : ""}>${sonOk ? "Son activé" : "Activer le son"}</button><button id="pe">Plein écran</button></div></div></section>`;
         if (!sonOk) $("#as").focus();
         $("#pe").onclick = () => {
@@ -19007,6 +19214,8 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         app.innerHTML = `<div class="row"><b>Fin de la série ${+E.k + 1} sur ${+E.ns}</b><b class="sp" id="cdt"></b></div><h1>${esc(E.nom)}</h1>${bandeEq(E.eq)}<div class="bilan">${enGrand(lignesRang(E.top, true), L(E.top).length, E.eq ? 54 : 66, 8, L(E.top).length > 8 ? 3 : 3.9)}</div>`;
       } else if (E.ph == "fin" && page == 1) {
         app.innerHTML = `<h1>Palmarès de la soirée</h1>${lignesPal(E.pal)}`;
+      } else if (E.ph == "fin" && page == 3) {
+        app.innerHTML = `<h1>Succès de la partie</h1>${lignesPal(E.sn)}`;
       } else if (E.ph == "fin" && page == 2) {
         app.innerHTML = `<h1>Classement de vos soirées</h1><div class="bilan">${enGrand(lignesHis(E.his), L(E.his).length, 66, 5)}</div>`;
       } else if (E.ph == "fin") {
@@ -19026,7 +19235,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
         }
         app.innerHTML = `<h1 ${dv(6600)}>${E.eq && E.eq.length ? gagnants(E.eq) : (p.length > 1 ? "Égalité : " : "Victoire de ") + esc(p.join(", "))}</h1>${E.eq && E.eq.length ? `<div ${dv(6600)}>${bandeEq(E.eq)}</div>` : ""}<section class="pod">${[1, 0, 2].map((i) => {
           const j = L(E.top)[i];
-          return j ? `<div ${dv([5800, 3e3, 500][i], "p" + i)}>${av(j[0])}<b class="n">${esc(j[0])}</b><span>${pts(+j[1])}</span><i class="big c${i}">${+j[2]}</i></div>` : "<div></div>";
+          return j ? `<div ${dv([5800, 3e3, 500][i], "p" + i)}>${av(j[0])}<b class="n">${esc(j[0])}</b>${vueTi(j[0])}<span>${pts(+j[1])}</span><i class="big c${i}">${+j[2]}</i></div>` : "<div></div>";
         }).join("")}</section>${L(E.top).length > 3 ? `<div ${dv(7400, "reste")}>${enGrand(lignesRang(L(E.top).slice(3)), L(E.top).length - 3, E.eq ? 14 : 24, 4, 2.8)}</div>` : ""}`;
       }
     }
@@ -19777,7 +19986,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
       { "t": "Quel est ce titre ?", "o": ["Bella, Maître Gims", "Désolé, Sexion d’Assaut", "Je danse le Mia, IAM", "Au DD, PNL"], "b": 3, "d": 0, "w": 1, "l": "https://open.spotify.com/track/5lCxlSBFyP5g4EhVypAoOu" },
       { "t": "Quel est ce titre ?", "o": ["Basique, Orelsan", "Djadja, Aya Nakamura", "Bande organisée, 13 Organisé", "Tchikita, Jul"], "b": 1, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7sKDftgGirHWTVFMtJoDoh" },
       { "t": "Quel est ce titre ?", "o": ["Au DD, PNL", "Bella, Maître Gims", "Tchikita, Jul", "Désolé, Sexion d’Assaut"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/6bXd0YhKLCTvlLVc4tErH9" },
-      { "t": "Quel est ce titre ?", "o": ["La Boulette, Diam’s", "Djadja, Aya Nakamura", "Caroline, MC Solaar", "Basique, Orelsan"], "b": 2, "d": 0, "w": 1, "l": "https://open.spotify.com/track/7BcBFcBUwuB15Y1km6RkHZ" },
+      { "t": "Quel est ce titre ?", "o": ["La Boulette, Diam’s", "Djadja, Aya Nakamura", "Caroline, MC Solaar", "Basique, Orelsan"], "b": 2, "d": 0, "w": 1 },
       { "t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik", "Demain c’est loin, IAM"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/4G01edX97eZlCmEbYewboU" },
       { "t": "Quel est ce titre ?", "o": ["Demain c’est loin, IAM", "Macarena, Damso", "Petit frère, IAM", "Réseaux, Niska"], "b": 0, "d": 1, "w": 1, "l": "https://open.spotify.com/track/0QtKyWOrV5Vhw2n5Yf7LcF" },
       { "t": "Quel est ce titre ?", "o": ["Ma Benz, Suprême NTM", "Pour ceux, Mafia K’1 Fry", "Le Bilan, Nèg’ Marrons", "Boxe avec les mots, Ärsenik"], "b": 1, "d": 1, "w": 1, "l": "https://open.spotify.com/track/3JjnCqQwWlgIz5ty1ByAbO" },
@@ -20209,7 +20418,7 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
   const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => ABC[x % ABC.length]).join("");
   const FORMES = ['<path d="M12 2 23 21H1z"/>', '<path d="M12 1 23 12 12 23 1 12z"/>', '<circle cx="12" cy="12" r="10.5"/>', '<path d="M2 2h20v20H2z"/>'].map((p) => `<svg class="s" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
   const fleche = (m) => m > 0 ? `<em class="up">▲ ${+m}</em>` : m < 0 ? `<em class="dn">▼ ${-m}</em>` : "";
-  const lignesRang = (t, serie, moi2) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi2 !== void 0 && j[0] === moi2 ? "moi" : ""}"><span>${+j[2]}</span><span class="n">${av(j[0])}${esc(j[0])} ${serie ? fleche(+j[4]) : ""}</span>${serie && serie !== 2 ? `<small>+ ${pts(+j[3])}</small>` : ""}<span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
+  const lignesRang = (t, serie, moi2) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi2 !== void 0 && j[0] === moi2 ? "moi" : ""}"><span>${+j[2]}</span><span class="n">${av(j[0])}${esc(j[0])} ${serie ? fleche(+j[4]) : vueTi(j[0])}</span>${serie && serie !== 2 ? `<small>+ ${pts(+j[3])}</small>` : ""}<span>${pts(+j[1])}</span></li>`).join("")}</ol>`;
   const lignesMini = (t, moi2) => `<ol class="rank">${(Array.isArray(t) ? t : []).map((j) => `<li class="${moi2 !== void 0 && j[0] === moi2 ? "moi" : ""}"><span>${+j[3] || "–"}</span><span class="n">${av(j[0])}${esc(j[0])}</span><small>${esc(j[1])}</small><span>+ ${pts(+j[2])}</span></li>`).join("")}</ol>`;
   const gagne = (g) => Array.isArray(g) ? `${esc(g[0])} marque ${pts(+g[1])}` : "Personne n’a trouvé";
   const TV = '<svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2zM4.5 6.5v8h15v-8zM7 19h10v2H7z" fill-rule="evenodd"/></svg>';
@@ -20242,6 +20451,45 @@ Réponds uniquement avec un bloc de code JSON, sans rien avant ni après, exacte
   const JK = { x2: "Points doublés", ami: "Aide d’un ami", vol: "Voler 200 points" };
   const FEUILLE = (R, b) => `<ol class="bon">${R.map((o, k) => `<li class="c${k}"><b>${k + 1}</b><span>${esc(o)}</span></li>`).join("")}</ol>`;
   const vueSol = (E) => E.ty === "ord" ? FEUILLE(E.sol || []) : E.ty === "est" ? `<div class="rate"><span>La bonne réponse était :</span><b>${esc((E.sol || [])[0] || "")}</b></div>` : `<div class="rate"><span>${(E.sol || []).length ? "La salle a choisi :" : "Personne ne se détache."}</span>${(E.sol || []).length ? `<b>${E.sol.slice(0, 3).map((n) => av(n) + esc(n)).join(" ")}</b><span>${pl(+E.vx || 0, "vote")}</span>` : ""}</div>`;
+  const SUC = {
+    premier: ["Dans le bain", "Première bonne réponse"],
+    eclair: ["L’Éclair", "Bonne réponse en moins de 2 secondes"],
+    feu5: ["En feu", "5 bonnes réponses d’affilée"],
+    feu10: ["Intouchable", "10 bonnes réponses d’affilée"],
+    sans: ["Sans-faute", "Une série entière sans erreur"],
+    seul: ["Seul contre tous", "Être le seul à trouver, à 3 joueurs ou plus"],
+    double: ["Quitte ou double", "Trouver une question qui compte double"],
+    mille: ["Dans le mille", "Estimation exacte"],
+    ordre: ["Maniaque du rangement", "Tout remettre dans l’ordre"],
+    devin: ["Télépathe", "Voter comme la majorité à « Qui de nous… ? »"],
+    buzz: ["Gâchette du buzzer", "Marquer des points au buzzer"],
+    vol: ["Pickpocket", "Voler des points au premier"],
+    vole: ["Portefeuille ambulant", "Se faire voler des points"],
+    stratege: ["Stratège", "Utiliser ses trois jokers dans une partie"],
+    mini: ["As des mini-jeux", "Gagner un mini-jeu"],
+    mini3: ["Roi de la récré", "Gagner 3 mini-jeux dans une partie"],
+    remonte: ["Fusée", "Gagner 3 places en une série"],
+    gros: ["Machine à points", "20 000 points dans une partie"],
+    gagne: ["Vainqueur", "Gagner une partie"],
+    fil: ["Sur le fil", "Gagner avec 200 points d’avance ou moins"],
+    cuillere: ["Cuillère de bois", "Finir dernier, à 4 joueurs ou plus"],
+    habitue: ["Habitué", "5 parties jouées"],
+    pilier: ["Pilier de soirée", "20 parties jouées"],
+    champion: ["Champion", "5 victoires"]
+  };
+  const NSUC = Object.keys(SUC).length, NIVX = [[NSUC, "Légende"], [19, "Grand maître"], [14, "Maître du quiz"], [9, "Expert"], [5, "Challenger"], [2, "Curieux"], [0, "Novice"]];
+  const titreX = (x) => x && SUC[x.t] && x.s.includes(x.t) ? SUC[x.t][0] : NIVX.find((n) => (x ? x.s.length : 0) >= n[0])[1];
+  let titre = () => "";
+  const vueTi = (n) => {
+    const t = titre(n);
+    return t ? `<small class="ti">${esc(t)}</small>` : "";
+  };
+  const vueNv = (L, qui) => (Array.isArray(L) ? L : []).filter((x) => SUC[x[1]]).map((x) => `<p class="suc"><b>${qui ? esc(x[0]) + " : " : "Succès débloqué : "}${SUC[x[1]][0]}</b><span>${SUC[x[1]][1]}</span></p>`).join("");
+  const vueSx = (x) => {
+    if (!x || !Array.isArray(x.s)) return "";
+    const L = Object.keys(SUC), a = L.filter((k) => x.s.includes(k));
+    return `<details class="tvb sx"><summary>Vos succès : ${a.length} sur ${NSUC}</summary><label>Votre titre<select class="sxt"><option value="">${esc(titreX({ s: x.s }))} (selon vos succès)</option>${a.map((k) => `<option value="${k}" ${k === x.t ? "selected" : ""}>${SUC[k][0]}</option>`).join("")}</select></label><ul>${[...a, ...L.filter((k) => !a.includes(k))].map((k) => `<li class="${a.includes(k) ? "" : "non"}"><b>${SUC[k][0]}</b><span>${SUC[k][1]}</span></li>`).join("")}</ul></details>`;
+  };
   const lignesPal = (P) => `<ul class="pal">${(Array.isArray(P) ? P : []).map((x) => `<li>${av(x[1])}<div><small>${esc(x[0])}</small><b>${esc(x[1])}</b><span>${esc(x[2])}</span></div></li>`).join("")}</ul>`;
   const lignesHis = (H) => `<ol class="rank">${(Array.isArray(H) ? H : []).map((x, i) => `<li><span>${i + 1}</span><span class="n">${esc(x[0])}</span><small>${pl(+x[2], "partie")}, ${pts(+x[3])}</small><span>${pl(+x[1], "victoire")}</span></li>`).join("")}</ol>`;
   const vueVols = (V) => Array.isArray(V) && V.length ? `<p class="vols">${V.map((x) => `${esc(x[0])} vole ${pts(+x[2])} à ${esc(x[1])}`).join(". ")}.</p>` : "";
