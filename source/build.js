@@ -13,4 +13,4 @@ p=p.replace(/(<!--LIBS-->\s*<script>)([\s\S]*?)(<\/script>)/,(_,a,c,b)=>a+'\n'+j
 p=p.replace('<!--LIBS-->',()=>'<script>if(!window.globalThis)window.globalThis=window;if(!Promise.allSettled)Promise.allSettled=a=>Promise.all(a.map(p=>Promise.resolve(p).then(value=>({status:"fulfilled",value}),reason=>({status:"rejected",reason}))));if(!Array.prototype.flatMap)Array.prototype.flatMap=function(f){return[].concat(...this.map(f))};if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...n){this.textContent="";this.append(...n)}</script>\n'+lib('mqtt/dist/mqtt.min.js')+'\n'+lib('qrcode-generator/qrcode.js'));
 for(const m of p.matchAll(/<script>([\s\S]*?)<\/script>/g))ac.parse(m[1],{ecmaVersion:2018});
 fs.mkdirSync('www',{recursive:true});fs.writeFileSync('index.html',p);
-const w=p.replace(/wss:\/\/broker.emqx.io:8084\/mqtt/,'ws://localhost:9001');if(w===p)throw Error('relais');fs.writeFileSync('www/index.html',w);
+const w=p.replace(/wss:\/\/broker.emqx.io:8084\/mqtt/,'ws://localhost:9001').replace(/wss:\/\/broker.hivemq.com:8884\/mqtt/,'ws://localhost:9002');if(w===p)throw Error('relais');fs.writeFileSync('www/index.html',w);
